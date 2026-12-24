@@ -27,7 +27,7 @@ function heroHTML(m, s) {
           : hr < 21
             ? "Good evening"
             : "Good night";
-  const name = (state.name || "").trim().split(/\s+/)[0];
+  const name = properName(state.name);
   const todaySpent = cur
     ? state.tx
         .filter(x => x.date === t && x.type === "expense" && !catInfo(x.category).saving)

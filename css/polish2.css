@@ -568,3 +568,24 @@
 .splitprev b {
   color: var(--text);
 }
+
+/* Greeting: let the gradient cover letters that hang below the line (g, y, p) and allow a long name to wrap */
+.greet {
+  line-height: 1.25;
+  align-items: flex-start;
+}
+.gtxt {
+  display: inline-block;
+  padding: 0 0 0.22em;
+  margin-bottom: -0.22em;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gemo {
+  padding-top: 2px;
+}
+@media (max-width: 520px) {
+  .greet {
+    font-size: 22px;
+  }
+}
