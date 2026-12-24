@@ -1,0 +1,215 @@
+/* ===== v2: colour, glass, motion ===== */
+:root {
+  --bg: #f3f1fb;
+}
+[data-theme="dark"] {
+  --bg: #0d0f1f;
+}
+body {
+  background: var(--bg);
+}
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  z-index: -1;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  pointer-events: none;
+}
+body::before {
+  top: -30vmax;
+  left: -20vmax;
+  background: radial-gradient(circle, rgba(139, 92, 246, 0.3), transparent 62%);
+  animation: drift 24s ease-in-out infinite alternate;
+}
+body::after {
+  bottom: -35vmax;
+  right: -25vmax;
+  background: radial-gradient(circle, rgba(236, 72, 153, 0.24), transparent 62%);
+  animation: drift 30s ease-in-out infinite alternate-reverse;
+}
+[data-theme="dark"] body::before {
+  background: radial-gradient(circle, rgba(124, 92, 255, 0.32), transparent 62%);
+}
+[data-theme="dark"] body::after {
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.2), transparent 62%);
+}
+@keyframes drift {
+  to {
+    transform: translate(8vmax, 6vmax) scale(1.15);
+  }
+}
+.brand {
+  background: linear-gradient(90deg, #7c5cff, #e040a0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.brand span {
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+.card {
+  position: relative;
+  background: color-mix(in srgb, var(--card) 80%, transparent);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    border-color 0.25s;
+}
+.card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 0),
+    color-mix(in srgb, var(--g1, var(--accent)) 20%, transparent),
+    transparent 65%
+  );
+}
+.card:hover::before {
+  opacity: 1;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--g1, var(--accent)) 45%, var(--line));
+}
+.stat {
+  overflow: hidden;
+  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  --g1: #8b5cf6;
+  --g2: #ec4899;
+}
+.stat::after {
+  content: "";
+  position: absolute;
+  right: -34px;
+  top: -34px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--g1), var(--g2));
+  opacity: 0.2;
+  transition:
+    transform 0.6s ease,
+    opacity 0.3s;
+}
+.stat:hover::after {
+  transform: scale(1.35);
+  opacity: 0.3;
+}
+.stat h3 {
+  position: relative;
+  z-index: 1;
+}
+.stat .v,
+.stat .s {
+  position: relative;
+  z-index: 1;
+}
+.stat .v {
+  background: linear-gradient(90deg, var(--g1), var(--g2));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  width: fit-content;
+}
+.stat .v.bad {
+  background: none;
+  -webkit-text-fill-color: var(--bad);
+}
+.stat .v.muted {
+  background: none;
+  -webkit-text-fill-color: var(--muted);
+}
+.c-spent {
+  --g1: #8b5cf6;
+  --g2: #ec4899;
+}
+.c-income {
+  --g1: #10b981;
+  --g2: #06b6d4;
+}
+.c-inv {
+  --g1: #3b82f6;
+  --g2: #8b5cf6;
+}
+.c-left {
+  --g1: #f59e0b;
+  --g2: #ef4444;
+}
+.c-avg {
+  --g1: #06b6d4;
+  --g2: #3b82f6;
+}
+.c-proj {
+  --g1: #ec4899;
+  --g2: #f97316;
+}
+.c-bud {
+  --g1: #22c55e;
+  --g2: #14b8a6;
+}
+nav.tabs button {
+  transition: all 0.25s;
+}
+nav.tabs button.on {
+  background: linear-gradient(135deg, #7c5cff, #d946ef);
+  color: #fff;
+  box-shadow: 0 6px 16px -6px rgba(124, 92, 255, 0.7);
+}
+.btn.pri {
+  background: linear-gradient(135deg, #7c5cff, #d946ef);
+  border-color: transparent;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.btn.pri:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 20px -8px rgba(124, 92, 255, 0.8);
+}
+.fab {
+  background: linear-gradient(135deg, #7c5cff, #e040a0);
+  transition: transform 0.25s;
+}
+.fab:hover {
+  transform: rotate(90deg) scale(1.08);
+}
+.fab::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid #a78bfa;
+  animation: ring 2.6s ease-out infinite;
+}
+@keyframes ring {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.tx {
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+.tx:hover {
+  transform: translateX(3px);
+}
+.iconbtn,
+.btn {
+  transition: all 0.2s;
+}

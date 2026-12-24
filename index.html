@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#5b5bd6">
+<title>MoneyLens: personal expense analyzer</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/glass.css">
+<link rel="stylesheet" href="css/hero.css">
+<link rel="stylesheet" href="css/toast.css">
+<link rel="stylesheet" href="css/motion.css">
+<link rel="stylesheet" href="css/features.css">
+<link rel="stylesheet" href="css/polish.css">
+<link rel="stylesheet" href="css/polish2.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">Money<span>Lens</span></div>
+    <div class="row"><button class="iconbtn" data-act="search" title="Search (press /)" aria-label="Search">🔍</button><button class="iconbtn" data-act="theme" title="Toggle theme" aria-label="Toggle theme">🌓</button></div>
+  </header>
+  <div id="banner"></div>
+  <nav class="tabs" id="tabs"></nav>
+  <main id="main"></main>
+</div>
+<button class="fab" data-act="add" title="Add transaction (press N)" aria-label="Add transaction">+</button>
+<div id="modal"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/core/util.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/app/registry.js"></script>
+<script src="js/domain/ledger.js"></script>
+<script src="js/domain/finance.js"></script>
+<script src="js/domain/accounts.js"></script>
+<script src="js/domain/goals.js"></script>
+<script src="js/domain/owed.js"></script>
+<script src="js/domain/split.js"></script>
+<script src="js/domain/bills.js"></script>
+<script src="js/domain/streaks.js"></script>
+<script src="js/domain/analytics.js"></script>
+<script src="js/domain/badges.js"></script>
+<script src="js/domain/alerts.js"></script>
+<script src="js/domain/learn.js"></script>
+<script src="js/domain/templates.js"></script>
+<script src="js/domain/voice.js"></script>
+<script src="js/domain/predict.js"></script>
+<script src="js/domain/cashflow.js"></script>
+<script src="js/domain/search.js"></script>
+<script src="js/domain/report.js"></script>
+<script src="js/domain/csv.js"></script>
+<script src="js/domain/smsparser.js"></script>
+<script src="js/domain/insights.js"></script>
+<script src="js/domain/demo.js"></script>
+<script src="js/sync/merge.js"></script>
+<script src="js/sync/cloud.js"></script>
+<script src="js/ui/charts.js"></script>
+<script src="js/ui/effects.js"></script>
+<script src="js/ui/tooltip.js"></script>
+<script src="js/ui/select.js"></script>
+<script src="js/ui/shell.js"></script>
+<script src="js/ui/shortcuts.js"></script>
+<script src="js/ui/voice.js"></script>
+<script src="js/ui/learn_ui.js"></script>
+<script src="js/ui/hero.js"></script>
+<script src="js/ui/home.js"></script>
+<script src="js/ui/modals.js"></script>
+<script src="js/ui/import.js"></script>
+<script src="js/ui/sms.js"></script>
+<script src="js/ui/sync_card.js"></script>
+<script src="js/ui/search.js"></script>
+<script src="js/ui/views/dash.js"></script>
+<script src="js/ui/views/activity.js"></script>
+<script src="js/ui/views/plan.js"></script>
+<script src="js/ui/views/plan_budgets.js"></script>
+<script src="js/ui/views/plan_goals.js"></script>
+<script src="js/ui/views/plan_bills.js"></script>
+<script src="js/ui/views/plan_owed.js"></script>
+<script src="js/ui/views/insights.js"></script>
+<script src="js/ui/views/ins_calendar.js"></script>
+<script src="js/ui/views/ins_forecast.js"></script>
+<script src="js/ui/views/ins_report.js"></script>
+<script src="js/ui/views/ins_badges.js"></script>
+<script src="js/ui/views/ins_year.js"></script>
+<script src="js/ui/views/data.js"></script>
+<script src="js/app/render.js"></script>
+<script src="js/app/actions.js"></script>
+<script src="js/app/forms.js"></script>
+<script src="js/app/events.js"></script>
+<script src="js/app/pwa.js"></script>
+<script src="js/app/boot.js"></script>
+
+</body>
+</html>
