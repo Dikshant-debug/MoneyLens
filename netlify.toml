@@ -1,0 +1,9 @@
+# Netlify: connect the repo (or drag the folder) and it publishes only the app files.
+[build]
+  command = "mkdir -p _site && cp -r index.html css js icons manifest.webmanifest sw.js _site/"
+  publish = "_site"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"

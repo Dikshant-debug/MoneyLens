@@ -91,3 +91,21 @@ Your finance data is stored as one JSON row in **your** Supabase project, readab
 - The SMS parser was tested on a limited set of bank formats. It shows a review screen before anything is added, so check the amounts.
 - Voice input can't be tested in headless browsers; the sentence parser is unit-tested, the microphone itself was not.
 - Net worth counts investments at cost (what you put in), not market value.
+
+
+## Deploy (free)
+
+### GitHub Pages (recommended, includes automatic tests)
+1. Create a new GitHub repo and push this folder to its `main` branch.
+2. Repo **Settings -> Pages -> Build and deployment -> Source: GitHub Actions**.
+3. The workflow in `.github/workflows/deploy.yml` runs the unit tests and publishes the site.
+   Your app will be at `https://<your-username>.github.io/<repo-name>/`.
+
+### Vercel
+Import the repo at vercel.com/new, leave Framework Preset as **Other** and click Deploy. `vercel.json` makes it publish only the app files. Every push to `main` redeploys.
+
+### Netlify
+Drag the folder onto app.netlify.com/drop, or connect the repo. `netlify.toml` publishes only the app files.
+
+After deploying: open the link on your phone and use **Add to Home Screen** to install it. Your data stays in
+that browser's storage, so each device starts empty until you turn on cloud sync (see above).

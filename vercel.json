@@ -1,0 +1,5 @@
+{
+  "buildCommand": "mkdir -p _site && cp -r index.html css js icons manifest.webmanifest sw.js _site/",
+  "outputDirectory": "_site",
+  "headers": [{ "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] }]
+}

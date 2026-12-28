@@ -13,8 +13,8 @@ function syncCardHTML() {
           ? `<div class="muted" style="font-size:13px;margin-top:8px">Last synced ${new Date(cloud.last).toLocaleTimeString()}</div>`
           : "";
   return `<div class="card" id="synccard"><h3>☁️ Cloud sync <span class="chip ${on ? "good" : ""}">${on ? "on" : "off"}</span></h3>
-  <p class="muted" style="font-size:13px;margin-top:0">Optional. Use your own free Supabase project to keep phone and laptop in step. Nothing leaves this device until you sign in. Setup steps are in the README.</p>
-  ${on ? `<div class="row" style="gap:8px;flex-wrap:wrap"><span class="sp">Signed in as <b>${esc(cloud.user.email || c.email || "")}</b></span><button class="btn pri sm" data-act="syncnow">Sync now</button><button class="btn sm" data-act="syncout">Sign out</button></div>` : `<form data-form="cloudsign" style="display:grid;gap:8px"><input name="url" placeholder="Project URL (https://xxxx.supabase.co)" value="${esc(c.url || "")}" required><input name="key" placeholder="anon public key" value="${esc(c.key || "")}" required><input name="email" type="email" placeholder="Email" value="${esc(c.email || "")}" required autocomplete="username"><input name="password" type="password" placeholder="Password (min 6 characters)" required autocomplete="current-password"><div class="row" style="gap:8px"><button class="btn pri" name="mode" value="in">Sign in</button><button class="btn" name="mode" value="up">Create account</button></div></form>`}${msg}</div>`;
+  <p class="muted" style="font-size:13px;margin-top:0">${hasBuiltInCloud() ? "Sign in once on each device and your data stays in step between phone and laptop. Nothing leaves this device until you sign in." : "Optional. Use your own free Supabase project to keep phone and laptop in step. Nothing leaves this device until you sign in. Setup steps are in the README."}</p>
+  ${on ? `<div class="row" style="gap:8px;flex-wrap:wrap"><span class="sp">Signed in as <b>${esc(cloud.user.email || c.email || "")}</b></span><button class="btn pri sm" data-act="syncnow">Sync now</button><button class="btn sm" data-act="syncout">Sign out</button></div>` : `<form data-form="cloudsign" style="display:grid;gap:8px">${hasBuiltInCloud() ? "" : `<input name="url" placeholder="Project URL (https://xxxx.supabase.co)" value="${esc(c.url || "")}" required><input name="key" placeholder="Publishable (anon) key" value="${esc(c.key || "")}" required>`}<input name="email" type="email" placeholder="Email" value="${esc(c.email || "")}" required autocomplete="username"><input name="password" type="password" placeholder="Password (min 6 characters)" required autocomplete="current-password"><div class="row" style="gap:8px"><button class="btn pri" name="mode" value="in">Sign in</button><button class="btn" name="mode" value="up">Create account</button></div></form>`}${msg}</div>`;
 }
 DATA_CARDS.push(syncCardHTML);
 /* Accept whatever the user pasted: add https://, drop /rest/v1/ or any other path. */
@@ -30,7 +30,7 @@ function cleanSupabaseUrl(raw) {
 }
 FORMS.cloudsign = async (f, e) => {
   const mode = e.submitter?.value || "in";
-  setSyncCfg({ url: cleanSupabaseUrl(f.url), key: f.key.trim(), email: f.email.trim() });
+  setSyncCfg({ url: cleanSupabaseUrl(f.url), key: (f.key || "").trim(), email: f.email.trim() });
   resetClient();
   cloud.status = "syncing";
   cloud.error = "";
@@ -43,6 +43,9 @@ FORMS.cloudsign = async (f, e) => {
     if (!r.data?.session) throw new Error("Account created. Check your email to confirm it, then sign in.");
     cloud.user = r.data.session.user;
     cloud.status = "ok";
+    try {
+      localStorage.setItem("moneylens.cloud.on", "1");
+    } catch {}
     await syncNow(true);
   } catch (err) {
     cloud.status = "error";
@@ -55,6 +58,9 @@ A.syncout = async () => {
   try {
     await (await getClient()).auth.signOut();
   } catch {}
+  try {
+    localStorage.removeItem("moneylens.cloud.on");
+  } catch {}
   resetClient();
   cloud.status = "off";
   uiSyncRefresh();
@@ -62,7 +68,7 @@ A.syncout = async () => {
 /* Resume a saved session on load (if the user ever signed in on this device). */
 async function resumeCloud() {
   const c = syncCfg();
-  if (!c.url || !c.key) return;
+  if (!c.url || !c.key || !localStorage.getItem("moneylens.cloud.on")) return; // never load the library unless this device signed in before
   try {
     const { data } = await (await getClient()).auth.getSession();
     if (data?.session) {

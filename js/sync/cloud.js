@@ -16,12 +16,16 @@ const cloud = {
   makeClient: null,
 };
 
+const BUILT_IN = typeof MONEYLENS_CONFIG !== "undefined" ? MONEYLENS_CONFIG : {};
+const hasBuiltInCloud = () => !!(BUILT_IN.supabaseUrl && BUILT_IN.supabaseKey);
+/* Saved settings, with the built-in project filling in whatever the user didn't type. */
 const syncCfg = () => {
+  let saved = {};
   try {
-    return JSON.parse(localStorage.getItem(SYNC_CFG_KEY)) || {};
-  } catch {
-    return {};
-  }
+    saved = JSON.parse(localStorage.getItem(SYNC_CFG_KEY)) || {};
+  } catch {}
+  if (hasBuiltInCloud()) return { ...saved, url: BUILT_IN.supabaseUrl, key: BUILT_IN.supabaseKey };
+  return saved;
 };
 const setSyncCfg = c => {
   try {
