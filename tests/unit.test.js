@@ -842,3 +842,36 @@ test("live sync: idle checks write nothing, and the other device picks up change
   await B.run(`syncNow(false)`); // what the 15 s timer / realtime event does
   assert.equal(B.run(`state.tx.length`), 2);
 });
+
+test("voice: Hinglish numbers, accounts, tags, weekdays", () => {
+  const c = fresh();
+  const M = s => JSON.parse(c.run(`JSON.stringify(parseVoiceMulti(${JSON.stringify(s)},"2026-12-29",["Cash","HDFC","UPI"]))`));
+  assert.equal(M("do sau chai").items[0].amount, 20000);
+  assert.equal(M("paanch hazaar rent from hdfc").items[0].account, "HDFC");
+  assert.equal(M("dedh hazaar groceries").items[0].amount, 150000);
+  assert.equal(M("300 रुपये पेट्रोल").items[0].amount, 30000);
+  assert.equal(M("500 dinner impulse").items[0].tag, "impulse");
+  assert.equal(M("450 swiggy on monday").items[0].date, "2026-12-28");
+  assert.equal(M("200 chai 3 days ago").items[0].date, "2026-12-26");
+  assert.equal(M("paid by gpay 120 auto").items[0].account, "UPI");
+  assert.equal(M("buy some chai").ok, false);
+});
+test("voice: several entries in one sentence share date and account", () => {
+  const c = fresh();
+  const r = JSON.parse(c.run(`JSON.stringify(parseVoiceMulti("300 petrol and 150 tea yesterday from upi","2026-12-29",["Cash","UPI"]))`));
+  assert.equal(r.items.length, 2);
+  assert.deepEqual(r.items.map(i => i.amount), [30000, 15000]);
+  assert.ok(r.items.every(i => i.date === "2026-12-28" && i.account === "UPI"));
+  const h = JSON.parse(c.run(`JSON.stringify(parseVoiceMulti("teen sau petrol aur do sau chai kal","2026-12-29"))`));
+  assert.equal(h.items.length, 2);
+});
+test("voice: spoken questions answer from the ledger", () => {
+  const c = fresh();
+  c.run(`addTx({date:today(),type:"expense",amount:30000,category:"Transport",account:"Cash",note:"petrol"});addTx({date:today(),type:"expense",amount:15000,category:"Food & Dining",account:"Cash",note:"tea"})`);
+  assert.equal(c.run(`isVoiceQuestion("how much did I spend this month")`), true);
+  assert.equal(c.run(`isVoiceQuestion("300 petrol")`), false);
+  assert.match(c.run(`answerVoiceQuestion("how much did I spend today")`), /4[,]?50/);
+  assert.match(c.run(`answerVoiceQuestion("how much did I spend on petrol this month")`), /300/);
+  assert.match(c.run(`answerVoiceQuestion("what is my net worth")`), /net worth/);
+  assert.match(c.run(`answerVoiceQuestion("who owes me money")`), /owe/);
+});

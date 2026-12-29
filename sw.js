@@ -1,6 +1,6 @@
 /* MoneyLens service worker: cache the app shell so it opens offline.
    Bump CACHE when you change files so users get the update. */
-const CACHE = "moneylens-v5";
+const CACHE = "moneylens-v6";
 self.addEventListener("install", e => {
   e.waitUntil(
     fetch("index.html")
