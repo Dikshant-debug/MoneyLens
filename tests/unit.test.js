@@ -812,3 +812,33 @@ test("records with missing text fields do not crash", () => {
   assert.equal(c.run(`typeof tidyOwedNames()`), "number");
   assert.doesNotThrow(() => c.run(`computeAlerts(); owedByPerson(); searchAll("a")`));
 });
+
+test("live sync: idle checks write nothing, and the other device picks up changes in the background", async () => {
+  const dbo = { row: null };
+  const mkDev = () => {
+    const d = fresh();
+    d.run(`localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"}))`);
+    d.run(`cloud.makeClient = () => globalThis.__fake`);
+    d.__fake = fakeSupabase(dbo);
+    return d;
+  };
+  const A = mkDev(),
+    B = mkDev();
+  A.run(`addTx({date: today(), type:"expense", amount:100, category:"Others", account:"Cash", note:"one"})`);
+  await A.run(`syncNow(true)`);
+  await B.run(`syncNow(true)`);
+  await A.run(`syncNow(false)`); // settle the one-off "synced" flag push
+  await B.run(`syncNow(false)`);
+  const stamp = dbo.row.updated_at;
+  await new Promise(r => setTimeout(r, 15));
+  for (let i = 0; i < 3; i++) {
+    await A.run(`syncNow(false)`);
+    await B.run(`syncNow(false)`);
+  }
+  assert.equal(dbo.row.updated_at, stamp, "idle polling must not write to the database");
+  A.run(`addTx({date: today(), type:"expense", amount:200, category:"Others", account:"Cash", note:"two"})`);
+  await A.run(`syncNow(false)`);
+  assert.equal(B.run(`state.tx.length`), 1);
+  await B.run(`syncNow(false)`); // what the 15 s timer / realtime event does
+  assert.equal(B.run(`state.tx.length`), 2);
+});

@@ -61,6 +61,7 @@ A.syncout = async () => {
   try {
     localStorage.removeItem("moneylens.cloud.on");
   } catch {}
+  stopWatching(await getClient().catch(() => null));
   resetClient();
   cloud.status = "off";
   uiSyncRefresh();

@@ -59,6 +59,20 @@ function resetClient() {
 }
 
 /* One pull-merge-push round. Retries if someone else wrote in between (optimistic lock on updated_at). */
+/* JSON with sorted keys, so two states compare equal regardless of key order. */
+function stableStr(v) {
+  if (Array.isArray(v)) return "[" + v.map(stableStr).join(",") + "]";
+  if (v && typeof v === "object")
+    return (
+      "{" +
+      Object.keys(v)
+        .sort()
+        .map(k => JSON.stringify(k) + ":" + stableStr(v[k]))
+        .join(",") +
+      "}"
+    );
+  return JSON.stringify(v);
+}
 async function syncOnce(client, userId) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data: row, error } = await client
@@ -69,6 +83,7 @@ async function syncOnce(client, userId) {
     if (error) throw new Error(error.message);
     const merged = row?.data ? mergeStates(state, row.data) : state;
     const payload = syncPayload(merged);
+    if (row?.data && stableStr(payload) === stableStr(row.data)) return merged; // nothing new either way: no write, no echo
     const stamp = new Date().toISOString();
     if (!row) {
       const r = await client
@@ -93,11 +108,27 @@ async function syncOnce(client, userId) {
   throw new Error("Sync kept conflicting with another device. Try again in a moment.");
 }
 
+const uiBusy = () =>
+  typeof document !== "undefined" &&
+  (!!document.querySelector("#modal .modalbg") ||
+    /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || ""));
+function renderAfterSync() {
+  if (typeof render !== "function") return;
+  if (uiBusy()) {
+    cloud.pendingRender = true; // don't wipe what the user is typing; draw it as soon as they're done
+    return;
+  }
+  cloud.pendingRender = false;
+  render();
+}
 async function syncNow(manual) {
-  if (cloud.busy) return;
+  if (cloud.busy) {
+    cloud.again = true; // something changed while we were syncing: go round once more
+    return;
+  }
   cloud.busy = true;
   cloud.error = "";
-  cloud.status = "syncing";
+  if (manual || cloud.status !== "ok") cloud.status = "syncing";
   uiSyncRefresh();
   try {
     const client = await getClient();
@@ -105,23 +136,27 @@ async function syncNow(manual) {
     const user = data?.session?.user;
     if (!user) throw new Error("Signed out. Sign in again.");
     cloud.user = user;
+    watchRemote(client, user.id);
     const merged = await syncOnce(client, user.id);
-    cloud.applying = true;
-    const keepLocal = {
-      theme: state.theme,
-      dismissed: state.dismissed,
-      reminder: state.reminder,
-      lastAccount: state.lastAccount,
-      demo: state.demo,
-    };
-    state = migrate(Object.assign(merged, keepLocal));
-    state.stats.synced = 1;
-    save();
-    cloud.applying = false;
+    const incoming = stableStr(syncPayload(merged)) !== stableStr(syncPayload(state));
+    if (incoming || !state.stats?.synced) {
+      cloud.applying = true;
+      const keepLocal = {
+        theme: state.theme,
+        dismissed: state.dismissed,
+        reminder: state.reminder,
+        lastAccount: state.lastAccount,
+        demo: state.demo,
+      };
+      state = migrate(Object.assign(merged, keepLocal));
+      state.stats.synced = 1;
+      save();
+      cloud.applying = false;
+      renderAfterSync();
+      if (typeof celebrate === "function") celebrate(checkBadgesSaved());
+    }
     cloud.last = new Date().toISOString();
     cloud.status = "ok";
-    if (typeof render === "function") render();
-    if (typeof celebrate === "function") celebrate(checkBadgesSaved());
   } catch (e) {
     cloud.applying = false;
     cloud.status = "error";
@@ -129,7 +164,44 @@ async function syncNow(manual) {
   } finally {
     cloud.busy = false;
     uiSyncRefresh();
+    if (cloud.again) {
+      cloud.again = false;
+      setTimeout(() => syncNow(false), 300);
+    }
   }
+}
+
+/* Live updates: Supabase tells us the moment the other device saves (needs the realtime line in supabase.sql). */
+function watchRemote(client, userId) {
+  if (cloud.channel || !client.channel) return;
+  try {
+    cloud.channel = client
+      .channel("moneylens-state")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "moneylens_state", filter: `user_id=eq.${userId}` },
+        () => syncNow(false)
+      )
+      .subscribe();
+  } catch {}
+}
+function stopWatching(client) {
+  try {
+    if (cloud.channel && client?.removeChannel) client.removeChannel(cloud.channel);
+  } catch {}
+  cloud.channel = null;
+}
+/* Safety nets in case realtime isn't on: check when you come back to the tab, and every 15 s while it's open. */
+if (typeof document !== "undefined") {
+  const poke = () => {
+    if (cloud.user && cloud.status !== "off" && document.visibilityState === "visible") syncNow(false);
+  };
+  document.addEventListener("visibilitychange", poke);
+  window.addEventListener("online", poke);
+  setInterval(poke, 15000);
+  setInterval(() => {
+    if (cloud.pendingRender && !uiBusy()) renderAfterSync();
+  }, 1500);
 }
 
 /* Auto-sync a few seconds after any change, once signed in. */
