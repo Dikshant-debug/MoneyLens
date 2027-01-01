@@ -1141,3 +1141,18 @@ test("monthWrapped: facts and a personality for a month", () => {
   assert.ok(w.savedPct >= 30);
   assert.equal(c.run(`monthWrapped("1999-01")`), null);
 });
+test("bulk delete: removes many, takes split friends' entries with it, and undo brings all back", () => {
+  const c = fresh();
+  c.run(`state=defaults();
+    for(let i=0;i<5;i++) addTx({date:today(),type:"expense",amount:10000+i,category:"Food & Dining",account:"Cash",note:"n"+i});
+    createSplit({desc:"Dinner",total:90000,date:today(),account:"Cash",category:"Food & Dining",people:["Rahul"]});
+    state.snap=bulkDeleteTx(state.tx.filter(t=>t.note!=="n4").map(t=>t.id));`);
+  assert.equal(c.run(`state.tx.length`), 1);
+  assert.equal(c.run(`state.owed.length`), 0, "friend's owed entry went with the split");
+  assert.equal(c.run(`Object.keys(state.deleted).length`), 6);
+  c.run(`undoBulkDelete(state.snap)`);
+  assert.equal(c.run(`state.tx.length`), 6);
+  assert.equal(c.run(`state.owed.length`), 1);
+  assert.equal(c.run(`Object.keys(state.deleted).length`), 0);
+  assert.ok(c.run(`state.tx.every(t=>t.updatedAt>0)`));
+});

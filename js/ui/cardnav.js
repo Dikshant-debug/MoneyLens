@@ -3,6 +3,7 @@
    Buttons, links, inputs and anything with its own data-act inside a card keep doing their own job. */
 function goTo(tab, sub, filters = {}) {
   ui.tab = tab;
+  ui.sel = null;
   if (tab === "plan" && sub) ui.plan = sub;
   if (tab === "insights" && sub) ui.ins = sub;
   if (tab === "tx") {

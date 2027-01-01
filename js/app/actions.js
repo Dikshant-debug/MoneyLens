@@ -3,6 +3,7 @@ Object.assign(A, {
   tab: el => {
     if (ui.tab === el.dataset.k) return window.scrollTo({ top: 0, behavior: "smooth" });
     ui.tab = el.dataset.k;
+    ui.sel = null;
     haptic("tap");
     window.scrollTo(0, 0);
     render(true);

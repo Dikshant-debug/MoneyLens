@@ -54,8 +54,12 @@ function subTabs(group, views, cur) {
     )
     .join("")}</div>`;
 }
-function txRow(t, showDate) {
+function txRow(t, showDate, sel) {
   const c = catInfo(t.category),
     inc = t.type === "income";
-  return `<div class="tx" data-act="edit" data-id="${t.id}"><div class="ico" style="background:${c.color}22">${c.icon}</div><div class="sp" style="min-width:0"><div class="n" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.note || t.category)}</div><div class="m">${esc(t.category)} · ${esc(t.account)}${showDate ? " · " + dayLabel(t.date) : ""}${t.recurId ? " · 🔁" : ""}${t.tag ? " · " + TAG_ICON[t.tag] + " " + t.tag : ""}${t.goalId ? " · 🎯" : ""}</div></div><div class="amt ${inc ? "good" : ""}">${inc ? "+" : "−"}${fmtE(t.amount)}</div></div>`;
+  const on = sel && sel.includes(t.id);
+  const open = sel
+    ? `<div class="tx selrow ${on ? "on" : ""}" data-act="selrow" data-id="${t.id}" role="checkbox" aria-checked="${on}" tabindex="0"><span class="ck">✓</span>`
+    : `<div class="tx" data-act="edit" data-id="${t.id}">`;
+  return `${open}<div class="ico" style="background:${c.color}22">${c.icon}</div><div class="sp" style="min-width:0"><div class="n" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.note || t.category)}</div><div class="m">${esc(t.category)} · ${esc(t.account)}${showDate ? " · " + dayLabel(t.date) : ""}${t.recurId ? " · 🔁" : ""}${t.tag ? " · " + TAG_ICON[t.tag] + " " + t.tag : ""}${t.goalId ? " · 🎯" : ""}</div></div><div class="amt ${inc ? "good" : ""}">${inc ? "+" : "−"}${fmtE(t.amount)}</div></div>`;
 }
