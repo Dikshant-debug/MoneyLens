@@ -53,7 +53,7 @@ function learnFromHistory(minCount = 3, minShare = 0.8) {
       total = all.reduce((a, e) => a + e.n, 0),
       top = all.sort((a, b) => b.n - a.n)[0];
     if (total < minCount || top.n / total < minShare) continue;
-    if (guessCategory(k, top.type) === top.category) continue;
+    if (guessCategory(k, top.type, { rulesOnly: true }) === top.category) continue;
     if (learnRule(k, top.category, top.type)) learned.push([k, top.category]);
   }
   return learned;

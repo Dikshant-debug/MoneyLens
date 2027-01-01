@@ -7,10 +7,20 @@
 /* Work out who owes what, in paise. people = names of friends (not you).
    custom = { name: paise } for uneven splits (your share is whatever is left).
    Returns { me, shares:[{person,amount}] } or { error }. */
-function planSplit({ total, people, includeMe = true, custom = null }) {
+function planSplit({ total, people, includeMe = true, custom = null, percent = null }) {
   const names = [...new Set(people.map(p => String(p).trim()).filter(Boolean))];
   if (!(total > 0)) return { error: "Enter the total amount" };
   if (!names.length) return { error: "Add at least one friend" };
+  if (percent) {
+    /* percent = { name: 0-100 }; your share is whatever is left, like custom amounts. */
+    const pcts = names.map(n => Number(percent[n]) || 0);
+    if (pcts.some(x => x < 0)) return { error: "Percentages can't be negative" };
+    if (pcts.reduce((a, b) => a + b, 0) > 100.0001) return { error: "Percentages add up to more than 100%" };
+    const shares = names.map((person, i) => ({ person, amount: Math.round((total * pcts[i]) / 100) }));
+    const owedSum = sum(shares, s => s.amount);
+    if (owedSum > total) return { error: "Friends' shares add up to more than the total" };
+    return { me: total - owedSum, shares: shares.filter(s => s.amount > 0) };
+  }
   if (custom) {
     const shares = names.map(person => ({ person, amount: Math.round(custom[person] || 0) }));
     const owedSum = sum(shares, s => s.amount);
@@ -32,8 +42,19 @@ function spreadRemainder(shares, total) {
 }
 
 /* Writes the expense + lent entries. Returns { tx, entries } or { error }. */
-function createSplit({ desc, total, date, account, category, people, includeMe = true, custom = null }) {
-  const plan = planSplit({ total, people, includeMe, custom });
+function createSplit({
+  desc,
+  total,
+  date,
+  account,
+  category,
+  people,
+  includeMe = true,
+  custom = null,
+  percent = null,
+  tag = "",
+}) {
+  const plan = planSplit({ total, people, includeMe, custom, percent });
   if (plan.error) return plan;
   const splitId = uid();
   const label = (desc || "Split bill").trim();
@@ -48,6 +69,7 @@ function createSplit({ desc, total, date, account, category, people, includeMe =
           account,
           note: `${label} (your share, split with ${who})`,
           splitId,
+          ...(tag ? { tag } : {}),
         })
       : null;
   const entries = plan.shares.map(s =>
@@ -63,4 +85,10 @@ function createSplit({ desc, total, date, account, category, people, includeMe =
     })
   );
   return { tx, entries, plan };
+}
+
+/* Undo a split: drops your expense and every lent entry made with it. */
+function removeSplit(splitId) {
+  for (const t of state.tx.filter(x => x.splitId === splitId)) removeTx(t.id);
+  for (const o of state.owed.filter(x => x.splitId === splitId)) removeEntity("owed", o.id);
 }

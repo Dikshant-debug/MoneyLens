@@ -42,6 +42,18 @@ function mergeStates(local, remote, now = Date.now()) {
   return out;
 }
 
+/* After a restore: the restored device is the truth. Same as mergeStates, but entries that exist only on the
+   other side are removed (and tombstoned, so other devices drop them too) instead of being merged back in. */
+function replaceMerge(local, remote, now = Date.now()) {
+  const out = mergeStates(local, remote, now);
+  for (const list of SYNC_LISTS) {
+    const mine = new Set((local[list] || []).map(e => e.id));
+    for (const e of out[list]) if (!mine.has(e.id)) out.deleted[e.id] = now;
+    out[list] = out[list].filter(e => mine.has(e.id));
+  }
+  return out;
+}
+
 /* What leaves the device. */
 function syncPayload(st) {
   const p = JSON.parse(JSON.stringify(st));

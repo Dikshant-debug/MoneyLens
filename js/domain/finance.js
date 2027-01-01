@@ -8,7 +8,7 @@ const catInfo = n =>
     saving: false,
   };
 const catsOf = type => state.categories.filter(c => c.type === type);
-function guessCategory(note, type) {
+function ruleGuess(note, type) {
   const t = " " + (note || "").toLowerCase() + " ";
   if (t.trim().length < 2) return null;
   for (const [cat, words] of Object.entries(state.rules)) {
@@ -23,6 +23,14 @@ function guessCategory(note, type) {
       return cat;
   }
   return null;
+}
+/* Keyword rules first. The model learned from your own history fills the gaps, and overrides a rule only
+   when it is very sure (your history disagrees with the generic keyword). { rulesOnly: true } skips it. */
+function guessCategory(note, type, opts) {
+  const r = ruleGuess(note, type);
+  if (opts && opts.rulesOnly) return r;
+  if (String(note || "").trim().length < 2) return null;
+  return learnedGuess(note, type, r ? NB_OVERRIDE_CONF : NB_MIN_CONF) || r;
 }
 function summarize(m) {
   const tx = state.tx.filter(t => monthOf(t.date) === m);

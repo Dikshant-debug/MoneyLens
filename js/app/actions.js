@@ -1,9 +1,11 @@
 "use strict";
 Object.assign(A, {
   tab: el => {
+    if (ui.tab === el.dataset.k) return window.scrollTo({ top: 0, behavior: "smooth" });
     ui.tab = el.dataset.k;
-    render(true);
+    haptic("tap");
     window.scrollTo(0, 0);
+    render(true);
   },
   mprev: () => {
     ui.month = addMonth(ui.month, -1);
@@ -134,6 +136,8 @@ Object.assign(A, {
     draft.type = el.dataset.t;
     const tw = $("#f-tagwrap");
     if (tw) tw.style.display = draft.type === "expense" ? "" : "none";
+    const sw = $("#f-splitwrap");
+    if (sw) sw.style.display = draft.type === "expense" ? "" : "none";
     document.querySelectorAll(".seg button").forEach(b => b.classList.toggle("on", b === el));
     $("#f-cat").innerHTML = catsOf(draft.type)
       .map(c => `<option value="${esc(c.name)}">${c.icon} ${esc(c.name)}</option>`)
@@ -261,28 +265,60 @@ Object.assign(A, {
   backup: () =>
     download(`moneylens-backup-${today()}.json`, JSON.stringify(state, null, 1), "application/json"),
   restore: () => {
-    const f = Object.assign(document.createElement("input"), { type: "file", accept: ".json" });
-    f.onchange = async () => {
+    // Phones: no `accept` filter (iOS and many Android pickers grey out .json files), and the input must be in the page or iOS may drop it.
+    const f = Object.assign(document.createElement("input"), { type: "file" });
+    f.style.cssText = "position:fixed;left:-9999px;top:0;opacity:0";
+    document.body.appendChild(f);
+    f.addEventListener("change", async () => {
       try {
-        const d = JSON.parse(await f.files[0].text());
-        if (!Array.isArray(d.tx)) throw 0;
-        askConfirm(
-          `Replace current data with this backup (${d.tx.length} transactions)?`,
-          () => {
-            state = migrate(Object.assign(defaults(), d));
-            state.settingsAt = Date.now();
-            save();
-            render();
-          },
-          { title: "Restore backup?", yes: "Replace", danger: false }
-        );
+        if (f.files && f.files[0]) restoreFromText(await f.files[0].text());
       } catch {
-        toast("That doesn't look like a MoneyLens backup.");
+        toast("I couldn't read that file. Try 'Paste backup text' instead.");
       }
-    };
+      f.remove();
+    });
+    f.addEventListener("cancel", () => f.remove());
     f.click();
+    setTimeout(() => f.remove(), 120000);
+  },
+  restorepaste: () => {
+    openModal(`<div class="mhead"><h2 class="gradtext">Paste backup text</h2><p>Open your backup file, select all the text, copy it and paste it here.</p></div>
+    <textarea id="bkpaste" rows="8" placeholder='{"tx": [...] ...}' style="width:100%;font-family:var(--font-mono,monospace);font-size:12px" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+    <div class="row" style="margin-top:12px;gap:8px"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn pri" data-act="restorepasteok">Restore</button></div>`);
+    setTimeout(() => $("#bkpaste")?.focus(), 30);
+  },
+  restorepasteok: () => {
+    const t = $("#bkpaste")?.value || "";
+    if (!t.trim()) return toast("Paste your backup text first");
+    closeModal();
+    restoreFromText(t);
   },
 });
+/* Shared by the file picker and the paste box. Tolerates a BOM and stray text around the JSON. */
+function restoreFromText(text) {
+  let d;
+  try {
+    const t = String(text)
+      .replace(/^\uFEFF/, "")
+      .trim();
+    d = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1));
+    if (!d || !Array.isArray(d.tx)) throw 0;
+  } catch {
+    return toast("That doesn't look like a MoneyLens backup.");
+  }
+  const cloudOn = !!localStorage.getItem("moneylens.cloud.on");
+  askConfirm(
+    `Replace current data with this backup (${d.tx.length} transactions)?${cloudOn ? " Cloud sync is on, so your other devices will be replaced too." : ""}`,
+    () => {
+      state = restoreBackup(d);
+      if (cloudOn) setReplaceRemote(true);
+      save();
+      render();
+      toast(`Restored ${state.tx.length} transactions`);
+    },
+    { title: "Restore backup?", yes: "Replace", danger: false }
+  );
+}
 function download(name, text, type) {
   const a = Object.assign(document.createElement("a"), {
     href: URL.createObjectURL(new Blob([text], { type })),

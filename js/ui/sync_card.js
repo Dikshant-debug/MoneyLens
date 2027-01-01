@@ -8,7 +8,7 @@ function syncCardHTML() {
     st === "error"
       ? `<div class="bad" style="font-size:13px;margin-top:8px">${esc(cloud.error)}</div>`
       : st === "syncing"
-        ? `<div class="muted" style="font-size:13px;margin-top:8px">Syncing…</div>`
+        ? `<div class="muted" style="font-size:13px;margin-top:8px">Syncing… <span class="skel" style="width:90px"></span></div>`
         : cloud.last
           ? `<div class="muted" style="font-size:13px;margin-top:8px">Last synced ${new Date(cloud.last).toLocaleTimeString()}</div>`
           : "";

@@ -73,6 +73,20 @@ function stableStr(v) {
     );
   return JSON.stringify(v);
 }
+/* Set by "Restore backup": the next successful sync makes the cloud match this device instead of merging. */
+const REPLACE_KEY = "moneylens.replaceRemote";
+function replaceRemoteWanted() {
+  try {
+    return localStorage.getItem(REPLACE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+function setReplaceRemote(on) {
+  try {
+    on ? localStorage.setItem(REPLACE_KEY, "1") : localStorage.removeItem(REPLACE_KEY);
+  } catch {}
+}
 async function syncOnce(client, userId) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const { data: row, error } = await client
@@ -81,7 +95,12 @@ async function syncOnce(client, userId) {
       .eq("user_id", userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
-    const merged = row?.data ? mergeStates(state, row.data) : state;
+    const replace = replaceRemoteWanted();
+    const merged = row?.data
+      ? replace
+        ? replaceMerge(state, row.data)
+        : mergeStates(state, row.data)
+      : state;
     const payload = syncPayload(merged);
     if (row?.data && stableStr(payload) === stableStr(row.data)) return merged; // nothing new either way: no write, no echo
     const stamp = new Date().toISOString();
@@ -137,7 +156,9 @@ async function syncNow(manual) {
     if (!user) throw new Error("Signed out. Sign in again.");
     cloud.user = user;
     watchRemote(client, user.id);
+    const wasReplace = replaceRemoteWanted();
     const merged = await syncOnce(client, user.id);
+    if (wasReplace) setReplaceRemote(false); // the cloud now matches the restored data
     const incoming = stableStr(syncPayload(merged)) !== stableStr(syncPayload(state));
     if (incoming || !state.stats?.synced) {
       cloud.applying = true;

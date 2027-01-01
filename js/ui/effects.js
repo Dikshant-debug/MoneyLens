@@ -4,12 +4,14 @@ function runCounts() {
   document.querySelectorAll("[data-count]").forEach(el => {
     const to = +el.dataset.count,
       key = el.dataset.key,
+      had = lastVals[key] !== undefined, // shown before in this view: a live change rolls, a first look counts up
       from = lastVals[key] ?? 0;
     lastVals[key] = to;
     if (reduce || from === to) {
       el.textContent = fmt(to);
       return;
     }
+    if (key === "hero" && had && el.animate) return rollNumber(el, from, to);
     const t0 = performance.now(),
       dur = 950;
     const step = now => {
@@ -36,6 +38,7 @@ function toast(msg, undo, action) {
 /* Confetti + toast for newly unlocked badges. fresh = [{icon,name}] */
 function celebrate(fresh) {
   if (!fresh || !fresh.length) return;
+  feel("win");
   toast(
     `${fresh[0].icon} Unlocked: ${esc(fresh[0].name)}${fresh.length > 1 ? ` (+${fresh.length - 1} more)` : ""}`
   );

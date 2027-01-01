@@ -29,3 +29,30 @@ render(true);
 resumeCloud();
 
 setTimeout(() => autoLearn(), 500);
+
+/* Footer credit: the name drops in letter by letter when it scrolls into view, then keeps a colour wave going. */
+(function creditAnimation() {
+  const b = document.querySelector(".credit b");
+  if (!b) return;
+  const name = b.textContent;
+  b.setAttribute("aria-label", name);
+  b.innerHTML = [...name]
+    .map((ch, i) =>
+      ch === " "
+        ? `<span class="sp" aria-hidden="true">&nbsp;</span>`
+        : `<span class="ch" aria-hidden="true" style="--i:${i}">${ch}</span>`
+    )
+    .join("");
+  const go = () => b.parentElement.classList.add("in");
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver(es => {
+      if (es.some(e => e.isIntersecting)) {
+        go();
+        io.disconnect();
+      }
+    });
+    io.observe(b);
+  } else go();
+})();
+
+showIntro();

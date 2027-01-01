@@ -6,10 +6,34 @@ const TABS = [
   ["insights", "Insights"],
   ["data", "Data"],
 ];
+const TAB_ICON = {
+  dash: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  tx: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/>',
+  plan: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  insights: '<path d="M4 19V5"/><path d="M4 19h16"/><path d="M8 15l3-4 3 2 5-6"/>',
+  data: '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
+};
+/* Bottom bar with a bubble that slides under the active tab (phones; on a wide screen it is a plain top bar).
+   Built once so the bubble can glide; later calls only move it. */
 function renderTabs() {
-  $("#tabs").innerHTML = TABS.map(
-    ([k, l]) => `<button class="${ui.tab === k ? "on" : ""}" data-act="tab" data-k="${k}">${l}</button>`
-  ).join("");
+  const nav = $("#tabs");
+  if (nav.children.length !== TABS.length + 1) {
+    nav.innerHTML =
+      `<span class="tbub" aria-hidden="true"><b></b></span>` +
+      TABS.map(
+        ([k, l]) =>
+          `<button data-act="tab" data-k="${k}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${TAB_ICON[k]}</svg><span>${l}</span></button>`
+      ).join("");
+  }
+  const i = Math.max(
+    0,
+    TABS.findIndex(([k]) => k === ui.tab)
+  );
+  nav.style.setProperty("--i", i);
+  nav.querySelectorAll("button").forEach((b, j) => {
+    b.classList.toggle("on", j === i);
+    b.setAttribute("aria-current", j === i ? "page" : "false");
+  });
 }
 function renderBanner() {
   $("#banner").innerHTML = storageOK

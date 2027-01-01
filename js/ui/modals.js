@@ -10,6 +10,10 @@ let draft = null;
 function txForm(t) {
   const isNew = !t.id;
   draft = { type: t.type || "expense", catTouched: !isNew };
+  if (isNew) {
+    if (ui.sp) delete ui.sp.m;
+    if (t.split?.length) Object.assign(spState("m"), { on: true, people: [...t.split] });
+  }
   const opts = type =>
     catsOf(type)
       .map(
@@ -25,6 +29,7 @@ function txForm(t) {
   <div class="grid g2" style="gap:10px"><div><label>Category</label><select name="category" id="f-cat">${opts(draft.type)}</select></div><div><label>Account</label><select name="account">${state.accounts.map(a => `<option ${t.account === a ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></div></div>
   <div id="f-tagwrap" style="${draft.type === "expense" ? "" : "display:none"}"><label>Was it…?</label><div class="seg tagseg">${["", "planned", "needed", "impulse"].map(k => `<label class="${(t.tag || "") === k ? "on" : ""}"><input type="radio" name="tag" value="${k}" ${(t.tag || "") === k ? "checked" : ""}>${k ? TAG_ICON[k] + " " + k : "—"}</label>`).join("")}</div></div>
   <label>Date</label><input name="date" type="date" required value="${t.date || today()}">
+  ${isNew ? `<div id="f-splitwrap" style="${draft.type === "expense" ? "" : "display:none"}">${splitPicker("m", "#f-amount")}</div>` : ""}
   ${
     isNew
       ? `<label class="row" style="gap:8px;margin-top:12px;text-transform:none;font-size:14px"><input type="checkbox" name="repeat" style="width:auto"> Repeat every month (rent, SIP, subscription)</label>

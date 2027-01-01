@@ -85,7 +85,8 @@ function heroHTML(m, s) {
   <form class="quick" data-form="quick" autocomplete="off"><input type="hidden" name="cat" id="qc">
     <div class="qhead"><span>⚡ Quick add</span><button type="button" class="smsbtn" data-act="sms">📩 Paste bank SMS</button></div>
     <div class="qrow"><div class="qamt"><span>₹</span><input name="amount" id="qa" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0" aria-label="Amount"></div><input name="note" id="qn" placeholder="What was it? e.g. swiggy dinner" aria-label="Note">${micButton()}<button class="qbtn">Add</button></div>
-    <label class="qimp"><input type="checkbox" name="impulse"> ⚡ impulse buy</label>
+    <div class="qopts"><label class="qimp"><input type="checkbox" name="impulse"> ⚡ impulse buy</label>${quickAccountPicker()}</div>
+    ${splitPicker("q", "#qa")}
     <div class="chips" id="qchips">${quickCats()
       .map(
         c =>
@@ -94,6 +95,12 @@ function heroHTML(m, s) {
       .join("")}<button type="button" class="chip2 ghost" data-act="qmore">More…</button></div>
     ${shortcutsHTML()}
     <div class="qprev" id="qprev">Type a note and I'll pick the category, or tap one.</div></form></section>`;
+}
+/* "Paid from" picker for Quick add. Defaults to the account you used last; hidden when there is only one. */
+function quickAccountPicker() {
+  if (state.accounts.length < 2) return "";
+  const cur = state.accounts.includes(state.lastAccount) ? state.lastAccount : state.accounts[0];
+  return `<label class="qwith">Paid from <select name="account" id="qacc" aria-label="Account">${state.accounts.map(a => `<option ${a === cur ? "selected" : ""}>${esc(a)}</option>`).join("")}</select></label>`;
 }
 function markChip(name) {
   document

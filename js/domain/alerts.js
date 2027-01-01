@@ -122,5 +122,6 @@ function computeAlerts(now = today(), hour = new Date().getHours()) {
       text: "Nothing logged today yet. Add today's spending so your numbers stay accurate.",
     });
 
+  out.push(...unusualSpends(now));
   return out.filter(a => !state.dismissed[a.id]).sort((a, b) => LEVEL_RANK[a.level] - LEVEL_RANK[b.level]);
 }

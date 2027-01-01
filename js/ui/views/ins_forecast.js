@@ -15,7 +15,7 @@ function cashCard() {
   <div class="grid g3" style="gap:10px;margin:10px 0 4px"><div><div class="muted" style="font-size:12px">Today</div><b style="font-size:19px">${sg(f.start)}</b></div><div><div class="muted" style="font-size:12px">In 30 days</div><b style="font-size:19px" class="${f.end < 0 ? "bad" : ""}">${sg(f.end)}</b></div><div><div class="muted" style="font-size:12px">Lowest point</div><b style="font-size:19px" class="${f.min.balance < 0 ? "bad" : ""}">${sg(f.min.balance)}</b><div class="muted" style="font-size:11.5px">${dayLabel(f.min.date)}</div></div></div>
   ${f.shortfall ? `<div class="alert bad" style="margin:10px 0"><span class="ai">📉</span><span class="sp">At this pace your balance could go below zero on <b>${dayLabel(f.shortfall.date)}</b>. Trim spending, move money in, or push a bill back.</span></div>` : f.low ? `<div class="alert warn" style="margin:10px 0"><span class="ai">⚠️</span><span class="sp">Your balance drops under about 5 days of spending (${fmt(f.buffer)}) around <b>${dayLabel(f.low.date)}</b>.</span></div>` : ""}
   ${balanceChart(f.series)}
-  <div class="muted" style="font-size:12.5px;margin-top:6px"><span class="dotkey" style="background:#ef4444"></span> bill or payment <span class="dotkey" style="background:#22c55e;margin-left:8px"></span> income. Assumes about <b>${fmt(f.daily)}</b> a day of normal spending (your last 4 weeks, one-off big days capped) plus:</div>
+  <div class="muted" style="font-size:12.5px;margin-top:6px"><span class="dotkey" style="background:#ef4444"></span> bill or payment <span class="dotkey" style="background:#22c55e;margin-left:8px"></span> income. Assumes about <b>${fmt(f.daily)}</b> a day of normal spending (learned from your last ${f.learnedDays} days, recent weeks count more, one-off big days capped${f.weekday ? "; weekdays differ, so I use a day-of-week pattern, which beat a flat average when replayed on your last 4 weeks" : ""}) plus:</div>
   ${events.length ? `<div class="evlist">${events.map(e => `<div class="row" style="padding:3px 0;font-size:13px"><span class="sp">${esc(e.name)} <span class="muted">· ${dayLabel(e.date)}</span></span><b class="${e.amount < 0 ? "" : "good"}">${e.amount < 0 ? "−" : "+"}${fmt(Math.abs(e.amount))}</b></div>`).join("")}${f.events.length > 8 ? `<div class="muted" style="font-size:12px">+${f.events.length - 8} more</div>` : ""}</div>` : `<div class="muted" style="font-size:13px;margin-top:4px">no bills or income known in this period. Add bills under Plan → Bills for a sharper forecast.</div>`}
   <p class="muted" style="font-size:12px;margin:10px 0 0">Cash accounts only (credit cards excluded). It's a projection from your own history, not a promise.</p></div>`;
 }
@@ -59,9 +59,33 @@ function predictorCards() {
   ${compareBars(bt)}
   <div class="muted" style="font-size:12.5px;margin-top:4px"><span class="dotkey" style="background:#a78bfa"></span> actual <span class="dotkey" style="background:transparent;border:1.6px dashed #8b5cf6;margin-left:8px"></span> predicted (using only earlier months) <span class="dotkey" style="background:rgba(6,182,212,.3);border:1.6px dashed #06b6d4;margin-left:8px"></span> next month</div>
   <details style="margin-top:12px"><summary class="muted" style="cursor:pointer;font-size:13.5px">How does it work?</summary>
-  <p class="muted" style="font-size:13px">For each category I add up spending per <b>complete</b> month. I try four simple methods and replay history: "if I'd only known the months before this one, what would I have guessed?" The method with the smallest error on total spending is used for the forecast, and each category's own past error gives its likely range. This is called walk-forward backtesting.</p>
+  <p class="muted" style="font-size:13px">For each category I add up spending per <b>complete</b> month. I try several simple methods (using all your months, not just the latest few) and replay history: "if I'd only known the months before this one, what would I have guessed?" With 3 or more test months, the method with the smallest error on total spending is used; with fewer I use a steady blend of three, since a \"winner\" from one or two tests would be luck. Each category's own past error gives its likely range. This is called walk-forward backtesting.</p>
   <table class="mtab"><tr><th>Method</th><th>Average miss</th></tr>${p.models.map((m, i) => `<tr class="${i === 0 ? "best" : ""}"><td>${esc(m.label)}${i === 0 ? " ✓" : ""}</td><td>${m.mape.toFixed(0)}%</td></tr>`).join("")}</table>
   <p class="muted" style="font-size:12px">With only a few months of data these numbers are rough. They get better as you keep logging.</p></details></div>`;
 }
 
-INS_VIEWS.forecast = { label: "Forecast", order: 3, render: () => cashCard() + predictorCards() };
+function paceCard() {
+  const p = monthPace();
+  if (!p.enough || !p.spent) return "";
+  const pctDone = p.share ? Math.round(p.share * 100) : null,
+    chk = p.check
+      ? `Replayed on your past months from the same day: average miss <b>${p.check.mixMiss.toFixed(0)}%</b> (straight-line pace alone: ${p.check.linearMiss.toFixed(0)}%).`
+      : "Not enough past months yet to measure how accurate this is.";
+  return `<div class="card" style="margin-top:14px"><h3>${monthLabel(p.month)} so far</h3>
+  <div class="grid g3" style="gap:10px;margin:8px 0"><div><div class="muted" style="font-size:12px">Spent by day ${p.day}</div><b style="font-size:19px">${fmt(p.spent)}</b></div><div><div class="muted" style="font-size:12px">Likely month total</div><b style="font-size:19px">${fmt(p.projected)}</b></div><div><div class="muted" style="font-size:12px">Normal month</div><b style="font-size:19px">${fmt(p.forecast)}</b></div></div>
+  <div class="muted" style="font-size:12.5px">${pctDone != null ? `By day ${p.day} you've usually spent about ${pctDone}% of a month's total. ` : ""}${chk}</div></div>`;
+}
+function classifierCard() {
+  const r = classifierReport();
+  if (!r) return "";
+  const cell = (label, x) =>
+    `<div><div class="muted" style="font-size:12px">${label}</div><b style="font-size:19px">${x.accuracy == null ? "–" : x.accuracy + "%"}</b><div class="muted" style="font-size:11.5px">right, on ${x.coverage}% of notes</div></div>`;
+  return `<div class="card" style="margin-top:14px"><h3>Auto-category accuracy</h3>
+  <div class="muted" style="font-size:13px;margin:4px 0 8px">I learned from your oldest ${r.trained} notes, then guessed the newest ${r.tested}. Keyword rules go first; the learned model fills the gaps when it's confident.</div>
+  <div class="grid g3" style="gap:10px">${cell("Keyword rules", r.rules)}${cell("Learned from you", r.learned)}${cell("Both together", r.both)}</div></div>`;
+}
+INS_VIEWS.forecast = {
+  label: "Forecast",
+  order: 3,
+  render: () => cashCard() + paceCard() + predictorCards() + classifierCard(),
+};

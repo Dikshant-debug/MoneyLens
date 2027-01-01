@@ -134,6 +134,9 @@ const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "frida
 
 function voiceNormalize(text) {
   let s = String(text || "").toLowerCase();
+  s = s
+    .replace(/\b(?:ke\s+)?(?:saath|sath|साथ)(?:\s+mein)?\b/g, " withx ")
+    .replace(/\bke\s+withx\b/g, "withx");
   s = s.replace(/[०-९]/g, d => "०१२३४५६७८९".indexOf(d));
   s = s.replace(/[\u0900-\u097F]+/g, w => (DEVANAGARI[w] ? " " + DEVANAGARI[w] + " " : w));
   s = s
@@ -238,12 +241,39 @@ function voiceTag(s) {
 }
 
 /* One spoken entry. `s` may be raw text; it is normalised here (safe to run twice). */
+/* "split with Rahul and Meera", "split equally between Rahul, Meera", "Rahul aur Meera ke saath split".
+   Returns { people:[names], strip } or null. */
+function voiceSplit(s) {
+  const stop = "(?=\\s+(?:from|using|via|on|yesterday|kal|today|aaj|parso|impulse|needed|planned)\\b|\\s*$)";
+  const m =
+    s.match(
+      new RegExp(
+        "\\bsplit(?:\\s+(?:it|this|bill|equally|evenly|karo|kar do|kardo))*\\s+(?:with|withx|between|among)\\s+(.+?)" +
+          stop
+      )
+    ) ||
+    s.match(
+      new RegExp(
+        "(?:^|\\s)((?:[a-z]+\\s*(?:,|&|\\band\\b|\\baur\\b)\\s*)*[a-z]+)\\s+withx\\s+(?:bill\\s+)?split(?:\\s+(?:karo|kar do|kardo|kiya))?" +
+          stop
+      )
+    );
+  if (!m) return null;
+  const people = m[1]
+    .split(/\s*(?:,|&|\band\b|\baur\b)\s*/)
+    .map(x => x.replace(/\b(equally|evenly|friends?|everyone|me|us)\b/g, "").trim())
+    .filter(x => x && !/^\d/.test(x))
+    .map(x => x.replace(/\b[a-z]/g, c => c.toUpperCase()));
+  return people.length ? { people, strip: m[0] } : null;
+}
+
 function parseVoice(text, now = today(), accounts) {
   const s = voiceNormalize(text);
   const m = s.match(/(\d+(?:\.\d+)?)/);
   if (!m) return { ok: false, reason: "I didn't catch an amount", text };
   const amount = Math.round(parseFloat(m[1]) * 100);
   if (!(amount > 0)) return { ok: false, reason: "I didn't catch an amount", text };
+  const sp = voiceSplit(s);
   const d = voiceDate(s, now),
     a = voiceAccount(s, accounts),
     g = voiceTag(s);
@@ -251,7 +281,7 @@ function parseVoice(text, now = today(), accounts) {
     ? "income"
     : "expense";
   let rest = s.replace(m[0], " ");
-  for (const x of [d.strip, a.strip, g.strip]) if (x) rest = rest.replace(x, " ");
+  for (const x of [sp && sp.strip, d.strip, a.strip, g.strip]) if (x) rest = rest.replace(x, " ");
   const note = rest
     .split(/\s+/)
     .filter(w => w && !VOICE_FILLER.has(w) && !/^\d+(\.\d+)?$/.test(w) && !/^(mile|mila|aaye|aaya)$/.test(w))
@@ -266,13 +296,16 @@ function parseVoice(text, now = today(), accounts) {
     category: guessCategory(nice, type),
     account: a.account,
     tag: type === "expense" ? g.tag : "",
+    ...(sp && type === "expense" ? { split: sp.people } : {}),
   };
 }
 
 /* A sentence with several entries: "300 petrol and 150 tea yesterday from UPI".
    Date, account and tag said once apply to every entry that doesn't say its own. */
 function parseVoiceMulti(text, now = today(), accounts) {
-  const s = voiceNormalize(text);
+  const s0 = voiceNormalize(text);
+  const sp = voiceSplit(s0);
+  const s = sp ? s0.replace(sp.strip, " splitmark ") : s0;
   const pieces = s
     .split(/\b(?:and then|and also|and|also|then|plus|aur|phir)\b|[;,]/)
     .map(x => x.trim())
@@ -289,18 +322,22 @@ function parseVoiceMulti(text, now = today(), accounts) {
   }
   if (pending.trim() && segs.length) segs[segs.length - 1] += " " + pending;
   if (segs.length <= 1) {
-    const one = parseVoice(s, now, accounts);
+    const one = parseVoice(s0, now, accounts);
     return one.ok ? { ok: true, items: [one] } : one;
   }
   const whole = { d: voiceDate(s, now), a: voiceAccount(s, accounts), g: voiceTag(s) };
   const items = segs
-    .map(seg => parseVoice(seg, now, accounts))
-    .filter(r => r.ok)
-    .map(r => ({
+    .map(seg => ({
+      r: parseVoice(seg.replace(/splitmark/g, " "), now, accounts),
+      mark: /splitmark/.test(seg),
+    }))
+    .filter(x => x.r.ok)
+    .map(({ r, mark }) => ({
       ...r,
       date: r.date !== now ? r.date : whole.d.date,
       account: r.account || whole.a.account,
       tag: r.type === "expense" ? r.tag || whole.g.tag : "",
+      ...(sp && mark && r.type === "expense" ? { split: sp.people } : {}),
     }));
   return items.length ? { ok: true, items } : { ok: false, reason: "I didn't catch an amount", text };
 }
