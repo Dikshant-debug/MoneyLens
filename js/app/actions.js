@@ -249,6 +249,18 @@ Object.assign(A, {
       : ui.month;
     render();
   },
+  exportxlsx: () => {
+    try {
+      download(
+        `moneylens-report-${today()}.xlsx`,
+        xlsxBuild(exportBook()),
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+      );
+      toast("Excel report downloaded 📊");
+    } catch (e) {
+      toast("Couldn't build the Excel file. Try Export CSV instead.");
+    }
+  },
   exportcsv: () =>
     download(
       "moneylens-transactions.csv",

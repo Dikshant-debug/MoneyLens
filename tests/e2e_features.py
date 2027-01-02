@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
     pg.on("dialog", lambda d: d.accept())
     pg.goto(URL); pg.wait_for_timeout(300)
-    pg.click("[data-act=demo]"); pg.wait_for_timeout(400)
+    pg.evaluate("A.demo()"); pg.wait_for_timeout(400)
     assert pg.locator(".homecards .nw").count() == 1, "net worth card"
     # set balances
     pg.click("[data-act=setbal]"); pg.fill("input[name=b2]", "25000"); pg.click("#modal .btn.pri"); pg.wait_for_timeout(200)

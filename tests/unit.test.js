@@ -941,7 +941,7 @@ test("cash forecast: weekday pattern used only when it beats a flat average", ()
   const f = JSON.parse(c.run(`JSON.stringify(cashForecast(30))`));
   assert.ok(f.weekday, "weekend spikes should switch the weekday model on");
   assert.ok(f.check.weekday < f.check.flat);
-  const sat = f.series.find(s => new Date(s.date + "T00:00:00").getDay() === 6),
+  const sat = f.series.find((s, k) => k > 0 && new Date(s.date + "T00:00:00").getDay() === 6), // not the first day, so there is a day before it to compare with
     i = f.series.indexOf(sat);
   assert.ok(f.series[i - 1].balance - sat.balance > 40000, "Saturday should cost much more than a weekday");
   const flat = fresh();
@@ -1155,4 +1155,23 @@ test("bulk delete: removes many, takes split friends' entries with it, and undo 
   assert.equal(c.run(`state.owed.length`), 1);
   assert.equal(c.run(`Object.keys(state.deleted).length`), 0);
   assert.ok(c.run(`state.tx.every(t=>t.updatedAt>0)`));
+});
+
+test("excel export builds a valid workbook with every sheet and charts", () => {
+  const c = fresh();
+  c.run(`
+    state.opening = { Bank: 100000 };
+    addTx({ id: "x1", date: today(), type: "income", amount: 5000000, category: "Salary", account: "Bank", note: "Salary" });
+    addTx({ id: "x2", date: today(), type: "expense", amount: 120000, category: "Food & Dining", account: "Bank", note: "Lunch <&> \\"x\\"" });
+    state.budgets = { "Food & Dining": 500000 };
+    addEntity("owed", { person: "Arpit", amount: 10000, dir: "lent", date: today(), settled: false });
+    globalThis.__b = xlsxBuild(exportBook());
+    globalThis.__names = exportBook().map(s => s.name).join(",");
+  `);
+  assert.equal(c.run(`String.fromCharCode(__b[0], __b[1])`), "PK");
+  const names = c.run(`__names`).split(",");
+  for (const n of ["Dashboard", "Monthly", "Categories", "Transactions", "Accounts", "Budgets", "Owed"])
+    assert.ok(names.includes(n), n);
+  assert.ok(c.run(`new TextDecoder().decode(__b).includes("xl/charts/chart1.xml")`), "has charts");
+  assert.ok(c.run(`new TextDecoder().decode(__b).includes("Lunch &lt;&amp;&gt; &quot;x&quot;")`), "escapes text");
 });

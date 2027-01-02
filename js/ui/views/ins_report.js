@@ -37,7 +37,6 @@ async function copyText(text) {
   }
 }
 Object.assign(A, {
-  printreport: () => window.print(),
   reportcopy: async () =>
     toast(
       (await copyText(reportText(monthReport(ui.month))))

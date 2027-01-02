@@ -7,7 +7,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(); pg=b.new_page(viewport={"width":1100,"height":900})
     pg.on("pageerror",lambda e:errs.append(str(e)))
     pg.goto(U);pg.wait_for_timeout(300)
-    pg.click("[data-act=demo]");pg.wait_for_timeout(500)
+    pg.evaluate("A.demo()");pg.wait_for_timeout(500)
     n=pg.evaluate("state.tx.length");assert n>20,n
     backup=pg.evaluate("JSON.stringify(state)")
     path=os.path.join(tempfile.mkdtemp(),"moneylens-backup.json");open(path,"w").write(backup)
@@ -52,7 +52,7 @@ with sync_playwright() as p:
     pg.click("#tabs [data-k=data]");pg.wait_for_timeout(300);pg.click("[data-act=restorepaste]");pg.fill("#bkpaste","not json");pg.click("[data-act=restorepasteok]");pg.wait_for_timeout(300)
     assert "doesn't look like" in pg.inner_text("#toast") and pg.evaluate("state.tx.length")==n
     # phone-width layout of the Backup card
-    m=b.new_page(viewport={"width":390,"height":800});m.goto(U);m.wait_for_timeout(300);m.click("[data-act=demo]");m.wait_for_timeout(400)
+    m=b.new_page(viewport={"width":390,"height":800});m.goto(U);m.wait_for_timeout(300);m.evaluate("A.demo()");m.wait_for_timeout(400)
     m.click("#tabs [data-k=data]");m.wait_for_timeout(300)
     assert m.evaluate("document.documentElement.scrollWidth<=innerWidth+1"),"overflow on phone"
 print("ERRORS:",errs)

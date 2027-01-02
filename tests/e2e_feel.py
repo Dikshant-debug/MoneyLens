@@ -7,7 +7,7 @@ with sync_playwright() as p:
         pg=b.new_page(viewport={"width":w,"height":850})
         pg.on("pageerror",lambda e:errs.append(str(e)))
         pg.add_init_script("window.__vib=[];navigator.vibrate=p=>{window.__vib.push(p);return true}")
-        pg.goto("file:///home/claude/moneylens-app/index.html?nointro");pg.wait_for_timeout(300);pg.click("[data-act=demo]");pg.wait_for_timeout(1200)
+        pg.goto("file:///home/claude/moneylens-app/index.html?nointro");pg.wait_for_timeout(300);pg.evaluate("A.demo()");pg.wait_for_timeout(1200)
         # haptic on add + rolling digits on the hero number
         before=pg.inner_text(".hnum")
         pg.fill("#qa","777");pg.fill("#qn","tea");pg.click("form.quick .qbtn");pg.wait_for_timeout(250)

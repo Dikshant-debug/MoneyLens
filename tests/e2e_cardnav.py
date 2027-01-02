@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b=p.chromium.launch()
     for w in (1100,390):
         pg=b.new_page(viewport={"width":w,"height":900});pg.on("pageerror",lambda e:errs.append(str(e)))
-        pg.goto(U);pg.wait_for_timeout(300);pg.click("[data-act=demo]");pg.wait_for_timeout(600)
+        pg.goto(U);pg.wait_for_timeout(300);pg.evaluate("A.demo()");pg.wait_for_timeout(600)
         pg.evaluate("""addEntity("bills",{name:"Wifi",amount:79900,due:addDays(today(),3),category:"Bills & Utilities",account:"UPI",paid:false});addEntity("goals",{name:"Laptop",icon:"X",target:6000000,saved:100000,deadline:addDays(today(),200)});save();render()""")
         def home(): pg.evaluate("goTo('dash')");pg.wait_for_timeout(300)
         cases=[(".stat.c-spent h3","tx||overview|expense|"),(".stat.c-income .v","tx||overview|income|"),(".stat.c-inv .s","tx||overview||Investments"),

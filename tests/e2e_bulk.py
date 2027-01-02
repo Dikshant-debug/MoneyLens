@@ -7,7 +7,7 @@ with sync_playwright() as p:
     for w in (1100,390):
         pg=b.new_page(viewport={"width":w,"height":850})
         pg.on("pageerror",lambda e:errs.append(str(e)))
-        pg.goto("file:///home/claude/moneylens-app/index.html?nointro");pg.wait_for_timeout(300);pg.click("[data-act=demo]");pg.wait_for_timeout(500)
+        pg.goto("file:///home/claude/moneylens-app/index.html?nointro");pg.wait_for_timeout(300);pg.evaluate("A.demo()");pg.wait_for_timeout(500)
         pg.evaluate("ui.month=addMonth(monthOf(today()),-1);render()")
         pg.click("[data-act=tab][data-k=tx]");pg.wait_for_timeout(500)
         total=pg.evaluate("state.tx.length"); vis=pg.locator(".tx").count(); assert vis>=6,vis

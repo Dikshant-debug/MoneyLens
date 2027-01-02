@@ -6,7 +6,7 @@ with sync_playwright() as p:
     for w in (1100,390):
         pg=b.new_page(viewport={"width":w,"height":850},device_scale_factor=2 if w==390 else 1)
         pg.on("pageerror",lambda e:errs.append(str(e)))
-        pg.goto("file:///home/claude/moneylens-app/index.html?nointro");pg.wait_for_timeout(300);pg.click("[data-act=demo]");pg.wait_for_timeout(600)
+        pg.goto("file:///home/claude/moneylens-app/index.html?nointro");pg.wait_for_timeout(300);pg.evaluate("A.demo()");pg.wait_for_timeout(600)
         # demo month is the current month and today is early: last month's card may or may not show; open via action
         pg.evaluate("window.__wm=[0,1,2,3].map(i=>addMonth(ui.month,-i)).find(m=>monthWrapped(m))");print("month",pg.evaluate("window.__wm"));pg.evaluate("A.wrapped({dataset:{m:window.__wm}})");pg.wait_for_timeout(500)
         assert pg.locator("#wrapped").count()==1

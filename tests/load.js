@@ -5,7 +5,7 @@ function load(seed) {
   const store = {};
   if (seed) store["moneylens.v1"] = JSON.stringify(seed);
   const ctx = vm.createContext({
-    console, Date, Math, Intl, JSON, Object, Array, Set, Map, Promise, setTimeout, clearTimeout,
+    console, TextEncoder, TextDecoder, Date, Math, Intl, JSON, Object, Array, Set, Map, Promise, setTimeout, clearTimeout,
     localStorage: { getItem: k => store[k] ?? null, setItem: (k, v) => (store[k] = v), removeItem: k => delete store[k] },
     _store: store,
   });

@@ -121,12 +121,12 @@ function showIntro(force) {
         n = $("#isn");
       const step = now => {
         if (!n || !n.isConnected) return;
-        const p = Math.min(1, (now - t0) / 1100);
+        const p = Math.min(1, (now - t0) / 700);
         n.textContent = fmt(Math.round((count * (1 - Math.pow(1 - p, 3))) / 100) * 100);
         if (p < 1) requestAnimationFrame(step);
       };
       requestAnimationFrame(step);
-    }, 4600);
+    }, 2700);
   }
 }
 A.introskip = () => closeIntro();

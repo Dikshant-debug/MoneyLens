@@ -16,7 +16,7 @@ with sync_playwright() as p:
         pg = b.new_page(viewport={"width": w, "height": 900})
         pg.on("pageerror", lambda e: errs.append(str(e)))
         pg.add_init_script(FAKE)
-        pg.goto(URL); pg.wait_for_timeout(300); pg.click("[data-act=demo]"); pg.wait_for_timeout(500)
+        pg.goto(URL); pg.wait_for_timeout(300); pg.evaluate("A.demo()"); pg.wait_for_timeout(500)
         n0 = pg.evaluate("state.tx.length"); o0 = pg.evaluate("state.owed.length")
         # --- equal
         pg.fill("#qa", "900"); pg.fill("#qn", "dinner")

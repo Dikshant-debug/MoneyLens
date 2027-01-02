@@ -1,7 +1,7 @@
 "use strict";
 function viewDash() {
   if (!state.tx.length)
-    return `<div class="card empty"><div style="font-size:44px">🪙</div><h2 style="color:var(--text);margin:8px 0">Welcome to MoneyLens</h2><p>Track every rupee in seconds, then see where your money really goes.<br>Your data stays on this device.</p><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="add">Add your first expense</button><button class="btn" data-act="demo">Explore with demo data</button><button class="btn" data-act="import">Import bank CSV</button></div></div>`;
+    return `<div class="card empty"><div style="font-size:44px">🪙</div><h2 style="color:var(--text);margin:8px 0">Welcome to MoneyLens</h2><p>Track every rupee in seconds, then see where your money really goes.<br>Your data stays on this device.</p><div class="row" style="justify-content:center;flex-wrap:wrap"><button class="btn pri" data-act="add">Add your first expense</button><button class="btn" data-act="import">Import bank CSV</button></div></div>`;
   const m = ui.month,
     s = summarize(m),
     prev = summarize(addMonth(m, -1)),

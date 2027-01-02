@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg.goto(U);pg.wait_for_timeout(400)
     assert pg.locator("#intro").count()==0,"default skip under webdriver"
     # 2. real numbers + count-up equals hero
-    pg.click("[data-act=demo]");pg.wait_for_timeout(500)
+    pg.evaluate("A.demo()");pg.wait_for_timeout(500)
     pg.wait_for_timeout(2500);hero=pg.inner_text(".hero .hnum").strip()
     pg.evaluate("showIntro(true)");pg.wait_for_timeout(7200)
     got=pg.inner_text("#isn").strip()

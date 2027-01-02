@@ -17,8 +17,15 @@ PLAN_VIEWS.owed = {
     const people = owedByPerson();
     return `<div class="row" style="margin-bottom:12px"><h2 class="sp gradtext" style="margin:0;font-size:22px;font-weight:850">Money lent &amp; borrowed</h2><button class="btn" data-act="splitnew">✂️ Split a bill</button><button class="btn pri" data-act="owednew">+ Add</button></div>
     <div class="grid g2 owedstats"><div class="card stat c-income"><h3>Friends owe you</h3><div class="v good">${fmt(t.lent)}</div></div><div class="card stat c-spent"><h3>You owe</h3><div class="v ${t.borrowed ? "bad" : ""}">${fmt(t.borrowed)}</div></div></div>
-    ${people.length ? `<div class="card" style="margin-top:14px"><h3>By person</h3>${people.map(p => `<div class="row personrow" style="padding:6px 0;gap:10px"><span class="avatar">${esc(p.person.charAt(0).toUpperCase())}</span><span class="sp">${esc(p.person)}</span><b class="${p.net > 0 ? "good" : "bad"}">${p.net > 0 ? "owes you " : "you owe "}${fmt(Math.abs(p.net))}</b>${p.net > 0 && openLentTo(p.person).length ? `<button class="btn sm wabtn" data-act="owedremind" data-p="${esc(p.person)}">💬 Remind</button>` : ""}</div>`).join("")}</div>` : ""}
-    <div class="card" style="margin-top:14px"><h3>Open</h3>${open.map(row).join("") || '<div class="empty">Nobody owes anybody. Nice.</div>'}</div>
+    <div class="card" style="margin-top:14px"><h3>People</h3>${
+      people
+        .map(p => {
+          const mine = open.filter(o => o.person === p.person),
+            isOpen = ui.owedOpen?.[p.person] ?? mine.length === 1;
+          return `<div class="pgrp ${isOpen ? "open" : ""}"><div class="row personrow" style="gap:10px"><button type="button" class="phead" data-act="owedtog" data-p="${esc(p.person)}" aria-expanded="${isOpen}"><span class="avatar">${esc(p.person.charAt(0).toUpperCase())}</span><span class="sp pname">${esc(p.person)}<small class="muted">${mine.length} ${mine.length === 1 ? "entry" : "entries"}</small></span><span class="pnet"><b class="${p.net > 0 ? "good" : "bad"}">${fmt(Math.abs(p.net))}</b><small class="muted">${p.net > 0 ? "owes you" : "you owe"}</small></span><span class="chev" aria-hidden="true">›</span></button>${p.net > 0 && openLentTo(p.person).length ? `<button class="btn sm wabtn" data-act="owedremind" data-p="${esc(p.person)}" aria-label="Remind ${esc(p.person)}"><span aria-hidden="true">💬</span><span class="rtx"> Remind</span></button>` : ""}</div>${isOpen ? `<div class="pbody">${mine.map(row).join("")}</div>` : ""}</div>`;
+        })
+        .join("") || '<div class="empty">Nobody owes anybody. Nice.</div>'
+    }</div>
     ${done.length ? `<div class="card" style="margin-top:14px"><h3>Recently settled</h3>${done.map(row).join("")}</div>` : ""}
     <p class="muted" style="font-size:12.5px">Entries with an account move that account's balance (lend = out, settle = back in), so net worth stays the same when you lend. Entries without an account only count toward net worth.</p>`;
   },
@@ -122,6 +129,12 @@ function settleForm(o) {
   <div class="row" style="margin-top:16px;gap:8px"><span class="sp"></span><button type="button" class="btn" data-act="close">Cancel</button><button class="btn pri">Save</button></div></form>`);
 }
 Object.assign(A, {
+  owedtog: el => {
+    const p = el.dataset.p,
+      cur = ui.owedOpen?.[p] ?? state.owed.filter(o => !o.settled && o.person === p).length === 1;
+    (ui.owedOpen ||= {})[p] = !cur;
+    render();
+  },
   owednew: () => owedForm(),
   splitnew: () => splitForm(),
   owededit: el => owedForm(state.owed.find(x => x.id === el.dataset.id)),
@@ -160,6 +173,7 @@ FORMS.owed = f => {
   if (!(amount > 0) || !f.person.trim()) return;
   const person = canonicalPerson(f.person);
   ui.owedAcct = f.account || "";
+  (ui.owedOpen ||= {})[person] = true;
   if (f.id) {
     const o = state.owed.find(x => x.id === f.id);
     if (!o) return;
