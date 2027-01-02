@@ -91,7 +91,7 @@ function renameAccount(oldName, rawNew) {
       });
   }
   state.recurring.forEach(r => r.account === oldName && (r.account = nu));
-  state.templates.forEach(t => t.account === oldName && (t.account = nu));
+  state.templates.forEach(t => t.account === oldName && ((t.account = nu), (t.updatedAt = Date.now())));
   if (state.lastAccount === oldName) state.lastAccount = nu;
   return "";
 }

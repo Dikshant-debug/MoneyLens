@@ -38,7 +38,7 @@ const DEFAULT_RULES = {
   "Freelance / Stipend": "stipend freelance client",
 };
 const defaults = () => ({
-  v: 3,
+  v: 4,
   tx: [],
   budgets: {},
   categories: DEFAULT_CATS.map(c => ({ ...c })),
@@ -64,16 +64,7 @@ const defaults = () => ({
 });
 
 /* The slice of state treated as "settings" for sync (last-writer-wins as one unit). */
-const SETTINGS_KEYS = [
-  "budgets",
-  "categories",
-  "accounts",
-  "rules",
-  "recurring",
-  "opening",
-  "name",
-  "templates",
-];
+const SETTINGS_KEYS = ["budgets", "categories", "accounts", "rules", "recurring", "opening", "name"];
 const settingsSigOf = st => JSON.stringify(SETTINGS_KEYS.map(k => st[k]));
 
 /* Bring older saved data up to the current shape. Safe to run repeatedly. */
@@ -86,8 +77,11 @@ function migrate(st) {
   st.tx.forEach(t => {
     if (!t.updatedAt) t.updatedAt = 1;
   });
-  if (!st.settingsSig || (st.v || 0) < 3) st.settingsSig = settingsSigOf(st); // v3 added templates: don't count that as an edit // untouched settings keep settingsAt = 0
-  st.v = 3;
+  st.templates.forEach(t => {
+    if (!t.updatedAt) t.updatedAt = 1;
+  });
+  if (!st.settingsSig || (st.v || 0) < 4) st.settingsSig = settingsSigOf(st); // v4 made shortcuts sync one by one: don't count that as a settings edit
+  st.v = 4;
   return st;
 }
 

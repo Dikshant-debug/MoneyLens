@@ -31,5 +31,4 @@ Object.assign(A, {
     ui.year = (ui.year || new Date().getFullYear()) + 1;
     render();
   },
-  printyear: () => window.print(),
 });

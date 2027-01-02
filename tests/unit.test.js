@@ -445,7 +445,7 @@ test("templates: create, use logs a tx for today, survive removal of account", (
   assert.equal(c.run(`useTemplate(t.id)`), null);
 });
 
-test("templates are part of synced settings", () => {
+test("templates merge one by one, even when the other side has newer settings", () => {
   const c = fresh();
   const L = base(c),
     R = base(c);
@@ -461,8 +461,21 @@ test("templates are part of synced settings", () => {
     },
   ];
   R.settingsAt = 9;
+  L.settingsAt = 50; // local settings are newer, yet the remote shortcut must still arrive
+  L.templates = [
+    {
+      id: "u",
+      label: "Chai",
+      amount: 2000,
+      category: "Food & Dining",
+      account: "Cash",
+      note: "Chai",
+      type: "expense",
+      updatedAt: 5,
+    },
+  ];
   c.run(`globalThis.L=${JSON.stringify(L)}; globalThis.R=${JSON.stringify(R)}`);
-  assert.equal(c.run(`mergeStates(L,R).templates.length`), 1);
+  assert.equal(c.run(`mergeStates(L,R).templates.length`), 2);
 });
 
 test("old v2 save upgrades to v3 without bumping settingsAt", () => {
@@ -473,7 +486,7 @@ test("old v2 save upgrades to v3 without bumping settingsAt", () => {
   old.settingsSig = "stale";
   const c = fresh(old);
   assert.equal(c.run(`state.templates.length`), 0);
-  assert.equal(c.run(`state.v`), 3);
+  assert.equal(c.run(`state.v`), 4);
   assert.equal(c.run(`state.settingsAt`), 0);
 });
 
@@ -994,14 +1007,22 @@ test("learned categories: a user-taught keyword rule is not overruled by a weak 
 const restoreSetup = () => {
   const db = { row: null },
     A = fresh();
-  A.run(`localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"})); cloud.makeClient = () => globalThis.__fake`);
+  A.run(
+    `localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"})); cloud.makeClient = () => globalThis.__fake`
+  );
   A.__fake = fakeSupabase(db);
   return { db, A };
 };
 const addNotes = (X, notes) =>
-  notes.forEach(n => X.run(`addTx({date: today(), type:"expense", amount:100, category:"Others", account:"Cash", note:"${n}"})`));
+  notes.forEach(n =>
+    X.run(
+      `addTx({date: today(), type:"expense", amount:100, category:"Others", account:"Cash", note:"${n}"})`
+    )
+  );
 const doRestore = (X, backup) =>
-  X.run(`(()=>{const d=JSON.parse(${JSON.stringify(backup)});state=restoreBackup(d);setReplaceRemote(true);save();})()`);
+  X.run(
+    `(()=>{const d=JSON.parse(${JSON.stringify(backup)});state=restoreBackup(d);setReplaceRemote(true);save();})()`
+  );
 
 test("restore: entries deleted after the backup was taken do not vanish on the next cloud sync", async () => {
   const { db, A } = restoreSetup();
@@ -1024,7 +1045,9 @@ test("restore: after 'erase everything' the backup comes back and stays", async 
   addNotes(A, ["x", "y"]);
   await A.run(`syncNow(true)`);
   const backup = A.run(`JSON.stringify(state)`);
-  A.run(`(()=>{const gone=[...state.tx].map(t=>t.id),tomb={...state.deleted};state=defaults();state.deleted=tomb;gone.forEach(id=>state.deleted[id]=Date.now());save()})()`);
+  A.run(
+    `(()=>{const gone=[...state.tx].map(t=>t.id),tomb={...state.deleted};state=defaults();state.deleted=tomb;gone.forEach(id=>state.deleted[id]=Date.now());save()})()`
+  );
   await A.run(`syncNow(true)`);
   assert.equal(db.row.data.tx.length, 0);
   doRestore(A, backup);
@@ -1038,7 +1061,9 @@ test("restore: replaces the cloud and other devices; items added since the backu
   await A.run(`syncNow(true)`);
   const backup = A.run(`JSON.stringify(state)`);
   const B = fresh();
-  B.run(`localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"})); cloud.makeClient = () => globalThis.__fake`);
+  B.run(
+    `localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"})); cloud.makeClient = () => globalThis.__fake`
+  );
   B.__fake = fakeSupabase(db);
   addNotes(B, ["newer from phone"]);
   await B.run(`syncNow(true)`);
@@ -1049,16 +1074,24 @@ test("restore: replaces the cloud and other devices; items added since the backu
   await A.run(`syncNow(true)`);
   assert.deepEqual(JSON.parse(A.run(`JSON.stringify(state.tx.map(t=>t.note).sort())`)), ["old1", "old2"]);
   await B.run(`syncNow(true)`);
-  assert.deepEqual(JSON.parse(B.run(`JSON.stringify(state.tx.map(t=>t.note).sort())`)), ["old1", "old2"], "other device follows the restore");
+  assert.deepEqual(
+    JSON.parse(B.run(`JSON.stringify(state.tx.map(t=>t.note).sort())`)),
+    ["old1", "old2"],
+    "other device follows the restore"
+  );
   await A.run(`syncNow(true)`);
   assert.equal(A.run(`state.tx.length`), 2, "and nothing comes back");
 });
 test("restore: without cloud sync it is a plain replace; settings and every list come back", () => {
   const c = fresh();
-  c.run(`state.budgets["Food & Dining"]=500000; addEntity("goals",{name:"Laptop",target:6000000,saved:0}); addEntity("bills",{name:"Rent",amount:1,due:today(),category:"Rent",account:"Cash",paid:false}); addEntity("owed",{person:"Rahul",amount:80000,dir:"lent",date:today(),settled:false})`);
+  c.run(
+    `state.budgets["Food & Dining"]=500000; addEntity("goals",{name:"Laptop",target:6000000,saved:0}); addEntity("bills",{name:"Rent",amount:1,due:today(),category:"Rent",account:"Cash",paid:false}); addEntity("owed",{person:"Rahul",amount:80000,dir:"lent",date:today(),settled:false})`
+  );
   addNotes(c, ["keep me"]);
   const backup = c.run(`JSON.stringify(state)`);
-  c.run(`state=defaults(); addTx({date:today(),type:"expense",amount:5,category:"Others",account:"Cash",note:"junk"})`);
+  c.run(
+    `state=defaults(); addTx({date:today(),type:"expense",amount:5,category:"Others",account:"Cash",note:"junk"})`
+  );
   c.run(`state=restoreBackup(JSON.parse(${JSON.stringify(backup)}))`);
   assert.equal(c.run(`state.tx.map(t=>t.note).join()`), "keep me");
   assert.equal(c.run(`state.goals.length+state.bills.length+state.owed.length`), 3);
@@ -1068,25 +1101,39 @@ test("restore: without cloud sync it is a plain replace; settings and every list
 });
 test("replaceMerge: keeps local, drops remote-only, tombstones them", () => {
   const c = fresh();
-  const r = JSON.parse(c.run(`JSON.stringify(replaceMerge(
+  const r = JSON.parse(
+    c.run(`JSON.stringify(replaceMerge(
     {tx:[{id:"1",updatedAt:5}],goals:[],bills:[],owed:[],deleted:{},settingsAt:9},
-    {tx:[{id:"1",updatedAt:2},{id:"2",updatedAt:3}],goals:[],bills:[],owed:[],deleted:{},settingsAt:1}, 100))`));
-  assert.deepEqual(r.tx.map(t => t.id), ["1"]);
+    {tx:[{id:"1",updatedAt:2},{id:"2",updatedAt:3}],goals:[],bills:[],owed:[],deleted:{},settingsAt:1}, 100))`)
+  );
+  assert.deepEqual(
+    r.tx.map(t => t.id),
+    ["1"]
+  );
   assert.equal(r.deleted["2"], 100);
 });
 test("planSplit by percentage: you keep the rest, rounding stays whole", () => {
   const c = fresh();
-  const p = JSON.parse(c.run(`JSON.stringify(planSplit({total:100000,people:["Rahul","Meera"],percent:{Rahul:30,Meera:20}}))`));
+  const p = JSON.parse(
+    c.run(`JSON.stringify(planSplit({total:100000,people:["Rahul","Meera"],percent:{Rahul:30,Meera:20}}))`)
+  );
   assert.equal(p.me, 50000);
-  assert.deepEqual(p.shares.map(s => s.amount), [30000, 20000]);
-  const odd = JSON.parse(c.run(`JSON.stringify(planSplit({total:1001,people:["A","B","C"],percent:{A:33.3,B:33.3,C:33.3}}))`));
+  assert.deepEqual(
+    p.shares.map(s => s.amount),
+    [30000, 20000]
+  );
+  const odd = JSON.parse(
+    c.run(`JSON.stringify(planSplit({total:1001,people:["A","B","C"],percent:{A:33.3,B:33.3,C:33.3}}))`)
+  );
   assert.equal(odd.me + odd.shares.reduce((a, s) => a + s.amount, 0), 1001);
   assert.match(c.run(`planSplit({total:1000,people:["A","B"],percent:{A:70,B:40}}).error`), /more than 100/);
   assert.match(c.run(`planSplit({total:1000,people:["A"],percent:{A:-5}}).error`), /negative/);
 });
 test("createSplit with percent and removeSplit undoes everything", () => {
   const c = fresh();
-  c.run(`state.splitRes=createSplit({desc:"Dinner",total:100000,date:today(),account:"Cash",category:"Food & Dining",people:["Rahul"],percent:{Rahul:40},tag:"impulse"})`);
+  c.run(
+    `state.splitRes=createSplit({desc:"Dinner",total:100000,date:today(),account:"Cash",category:"Food & Dining",people:["Rahul"],percent:{Rahul:40},tag:"impulse"})`
+  );
   assert.equal(c.run(`state.tx[0].amount`), 60000);
   assert.equal(c.run(`state.tx[0].tag`), "impulse");
   assert.equal(c.run(`state.owed[0].amount`), 40000);
@@ -1101,7 +1148,9 @@ test("voice: split phrases pick the friends out of the sentence", () => {
   assert.equal(one.amount, 90000);
   const hi = JSON.parse(c.run(`JSON.stringify(parseVoice("1200 pizza rahul aur meera ke saath split"))`));
   assert.deepEqual(hi.split, ["Rahul", "Meera"]);
-  const multi = JSON.parse(c.run(`JSON.stringify(parseVoiceMulti("300 petrol and 900 dinner split with rahul and meera"))`));
+  const multi = JSON.parse(
+    c.run(`JSON.stringify(parseVoiceMulti("300 petrol and 900 dinner split with rahul and meera"))`)
+  );
   assert.equal(multi.items.length, 2);
   assert.equal(multi.items[0].split, undefined, "only the entry the phrase came with is split");
   assert.deepEqual(multi.items[1].split, ["Rahul", "Meera"]);
@@ -1114,16 +1163,25 @@ test("unusual spends: flags a Swiggy order far above your usual, a double entry 
     for(let i=1;i<=8;i++) addTx({date:addDays(today(),-i*2-1),type:"expense",amount:20000,category:"Transport",account:"Cash",note:"Auto"});
     addTx({date:today(),type:"expense",amount:180000,category:"Food & Dining",account:"Cash",note:"Swiggy party order"});`);
   const a = JSON.parse(c.run(`JSON.stringify(unusualSpends())`));
-  assert.ok(a.some(x => x.id.startsWith("unusual:") && /usually pay/.test(x.text)), JSON.stringify(a));
+  assert.ok(
+    a.some(x => x.id.startsWith("unusual:") && /usually pay/.test(x.text)),
+    JSON.stringify(a)
+  );
   assert.ok(a[0].ratio > 3);
   // double entry
-  c.run(`state=defaults(); addTx({date:today(),type:"expense",amount:45000,category:"Food & Dining",account:"Cash",note:"Cafe"}); addTx({date:today(),type:"expense",amount:45000,category:"Food & Dining",account:"Cash",note:"Cafe"})`);
+  c.run(
+    `state=defaults(); addTx({date:today(),type:"expense",amount:45000,category:"Food & Dining",account:"Cash",note:"Cafe"}); addTx({date:today(),type:"expense",amount:45000,category:"Food & Dining",account:"Cash",note:"Cafe"})`
+  );
   assert.ok(JSON.parse(c.run(`JSON.stringify(unusualSpends())`)).some(x => x.id.startsWith("dup:")));
   // normal life: nothing
-  c.run(`state=defaults(); for(let i=0;i<30;i++) addTx({date:addDays(today(),-i),type:"expense",amount:30000+(i%3)*2000,category:"Food & Dining",account:"Cash",note:"Lunch"})`);
+  c.run(
+    `state=defaults(); for(let i=0;i<30;i++) addTx({date:addDays(today(),-i),type:"expense",amount:30000+(i%3)*2000,category:"Food & Dining",account:"Cash",note:"Lunch"})`
+  );
   assert.equal(c.run(`unusualSpends().length`), 0);
   // recurring and Investments never flagged
-  c.run(`addTx({date:today(),type:"expense",amount:5000000,category:"Investments",account:"Cash",note:"SIP"})`);
+  c.run(
+    `addTx({date:today(),type:"expense",amount:5000000,category:"Investments",account:"Cash",note:"SIP"})`
+  );
   assert.equal(c.run(`unusualSpends().length`), 0);
 });
 test("monthWrapped: facts and a personality for a month", () => {
@@ -1173,5 +1231,89 @@ test("excel export builds a valid workbook with every sheet and charts", () => {
   for (const n of ["Dashboard", "Monthly", "Categories", "Transactions", "Accounts", "Budgets", "Owed"])
     assert.ok(names.includes(n), n);
   assert.ok(c.run(`new TextDecoder().decode(__b).includes("xl/charts/chart1.xml")`), "has charts");
-  assert.ok(c.run(`new TextDecoder().decode(__b).includes("Lunch &lt;&amp;&gt; &quot;x&quot;")`), "escapes text");
+  assert.ok(
+    c.run(`new TextDecoder().decode(__b).includes("Lunch &lt;&amp;&gt; &quot;x&quot;")`),
+    "escapes text"
+  );
+});
+
+test("live sync: a shortcut added or removed on one device reaches the other", async () => {
+  const dbo = { row: null };
+  const mkDev = () => {
+    const d = fresh();
+    d.run(`localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"}))`);
+    d.run(`cloud.makeClient = () => globalThis.__fake`);
+    d.__fake = fakeSupabase(dbo);
+    return d;
+  };
+  const A = mkDev(),
+    B = mkDev();
+  A.run(`addTx({date: today(), type:"expense", amount:100, category:"Others", account:"Cash", note:"one"})`);
+  await A.run(`syncNow(true)`);
+  await B.run(`syncNow(true)`);
+  A.run(
+    `addTemplate({label:"Chai", amount:2000, category:"Food & Dining", account:"Cash", note:"Chai"}); save()`
+  );
+  await A.run(`syncNow(false)`);
+  await B.run(`syncNow(false)`);
+  assert.equal(B.run(`state.templates.length`), 1, "shortcut arrived");
+  B.run(`removeTemplate(state.templates[0].id); state.settingsAt = Date.now(); save()`);
+  await B.run(`syncNow(false)`);
+  await A.run(`syncNow(false)`);
+  assert.equal(A.run(`state.templates.length`), 0, "removal arrived");
+});
+
+test("shortcuts: two devices each add one before syncing and both end up with both", async () => {
+  const dbo = { row: null };
+  const mkDev = () => {
+    const d = fresh();
+    d.run(`localStorage.setItem("moneylens.sync", JSON.stringify({url:"u",key:"k"}))`);
+    d.run(`cloud.makeClient = () => globalThis.__fake`);
+    d.__fake = fakeSupabase(dbo);
+    return d;
+  };
+  const A = mkDev(),
+    B = mkDev();
+  A.run(`addTx({date: today(), type:"expense", amount:100, category:"Others", account:"Cash", note:"one"})`);
+  await A.run(`syncNow(true)`);
+  await B.run(`syncNow(true)`);
+  A.run(
+    `addTemplate({label:"Chai", amount:2000, category:"Food & Dining", account:"Cash", note:"Chai"}); state.settingsAt = Date.now(); save()`
+  );
+  B.run(
+    `addTemplate({label:"Metro", amount:4000, category:"Transport", account:"Cash", note:"Metro"}); state.settingsAt = Date.now() + 5; save()`
+  );
+  await A.run(`syncNow(false)`);
+  await B.run(`syncNow(false)`);
+  await A.run(`syncNow(false)`);
+  await B.run(`syncNow(false)`);
+  assert.equal(A.run(`state.templates.map(t=>t.label).sort().join()`), "Chai,Metro");
+  assert.equal(B.run(`state.templates.map(t=>t.label).sort().join()`), "Chai,Metro");
+});
+
+test("export: date ranges, account filter and CSV", () => {
+  const c = fresh();
+  c.run(`
+    addTx({ id: "a", date: "2026-05-10", type: "expense", amount: 10000, category: "Food & Dining", account: "Cash", note: "a" });
+    addTx({ id: "b", date: "2026-06-10", type: "expense", amount: 20000, category: "Food & Dining", account: "UPI", note: "b, \\"q\\"" });
+    addTx({ id: "c", date: "2027-01-01", type: "income", amount: 90000, category: "Salary", account: "UPI", note: "c" });
+  `);
+  assert.equal(c.run(`exportRange("fy", "2026-06-15").from`), "2026-04-01");
+  assert.equal(c.run(`exportRange("fy", "2027-02-01").to`), "2027-03-31");
+  assert.equal(c.run(`exportRange("last", "2027-01-05").from`), "2026-12-01");
+  assert.equal(
+    c.run(`exportRange("custom", "2027-01-05", {from:"2026-06-30", to:"2026-06-01"}).from`),
+    "2026-06-01"
+  );
+  assert.equal(c.run(`exportTx({from:"2026-06-01", to:"2026-12-31"}).length`), 1);
+  assert.equal(c.run(`exportTx({accounts:["UPI"]}).length`), 2);
+  assert.equal(c.run(`exportTx({}).map(t=>t.id).join("")`), "abc", "oldest first");
+  const csv = c.run(`exportCsv({accounts:["UPI"]})`).split("\n");
+  assert.equal(csv.length, 3);
+  assert.ok(csv[1].includes('"b, ""q"""'), "quotes escaped");
+  c.run(
+    `globalThis.__s = exportBook("2027-01-10", {from:"2026-06-01", to:"2027-01-10", accounts:["UPI"], label:"x"}).map(s=>s.name+":"+s.rows.length).join()`
+  );
+  assert.ok(c.run(`__s`).includes("Transactions:3"), c.run(`__s`)); // header + 2 rows
+  assert.equal(c.run(`state.tx.length`), 3, "export leaves the data untouched");
 });

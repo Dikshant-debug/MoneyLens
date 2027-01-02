@@ -1,14 +1,28 @@
 "use strict";
 /* Builds the Excel workbook (sheets, formulas, charts) from the saved data. Pure: reads `state`, no DOM. */
-function exportBook(now = today()) {
+/* opts: { from, to, accounts: [] (empty = all), label } limits what goes into the workbook. */
+function exportBook(now = today(), opts = {}) {
+  const all = state.tx,
+    pre = { bal: balances(now), nw: netWorth(now) };
+  state.tx = exportTx(opts);
+  try {
+    return exportBookCore(now, opts, pre);
+  } finally {
+    state.tx = all;
+  }
+}
+function exportBookCore(now, opts, pre) {
+  const inRange = d => (!opts.from || d >= opts.from) && (!opts.to || d <= opts.to);
   const R = n => Math.round(n) / 100; // paise -> rupees
   const shortM = m => parseISO(m + "-01").toLocaleDateString("en-IN", { month: "short", year: "numeric" });
   const longD = d =>
     parseISO(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
-  const curM = monthOf(now);
+  const curM = monthOf(opts.to && opts.to < now ? opts.to : now);
   const first = state.tx.length ? monthOf(state.tx.reduce((a, t) => (t.date < a ? t.date : a), now)) : curM;
-  let start = addMonth(curM, -11);
-  if (first > start) start = first;
+  let start = opts.from ? monthOf(opts.from) : addMonth(curM, -11);
+  if (!opts.from && first > start) start = first;
+  if (start < addMonth(curM, -59)) start = addMonth(curM, -59);
+  if (start > curM) start = curM;
   const months = [];
   for (let m = start; m <= curM; m = addMonth(m, 1)) months.push(m);
   const sums = months.map(m => summarize(m)),
@@ -159,8 +173,8 @@ function exportBook(now = today()) {
   };
 
   /* ---- Accounts ---- */
-  const bal = balances(now),
-    nw = netWorth(now);
+  const bal = pre.bal,
+    nw = pre.nw;
   const aRows = [H("Account", "Balance now", "Opening balance", "Type")];
   bal.forEach(b =>
     aRows.push([
@@ -249,7 +263,12 @@ function exportBook(now = today()) {
   };
 
   /* ---- Owed ---- */
-  const owedAll = [...state.owed].sort((a, b) => b.date.localeCompare(a.date));
+  const owedAll = state.owed
+    .filter(
+      o =>
+        inRange(o.date) && (!(opts.accounts || []).length || (o.account && opts.accounts.includes(o.account)))
+    )
+    .sort((a, b) => b.date.localeCompare(a.date));
   const oRows = [H("Person", "Direction", "Date", "Amount", "Repaid", "Left", "Status", "Account", "Note")];
   owedAll.forEach((o, i) => {
     const r = i + 2;
@@ -384,7 +403,7 @@ function exportBook(now = today()) {
   dRows[0] = [{ v: "MoneyLens report", s: "title" }];
   dRows[1] = [
     {
-      v: `${state.name ? state.name + " · " : ""}${shortM(months[0])} to ${shortM(curM)} · generated ${longD(now)}`,
+      v: `${state.name ? state.name + " · " : ""}${opts.label || shortM(months[0]) + " to " + shortM(curM)}${(opts.accounts || []).length ? " · " + opts.accounts.join(", ") : ""} · generated ${longD(now)}`,
       s: "sub",
     },
   ];

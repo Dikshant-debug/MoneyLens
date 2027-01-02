@@ -1,12 +1,12 @@
 "use strict";
 /* Pure merge of two MoneyLens states (no DOM, no network) so it can be unit-tested.
-   - Lists (tx, goals, bills, owed): union by id; newest `updatedAt` wins; a deletion (tombstone)
+   - Lists (tx, goals, bills, owed, templates = one-tap shortcuts): union by id; newest `updatedAt` wins; a deletion (tombstone)
      beats an edit that happened before it.
    - Settings (budgets, categories, accounts, rules, recurring, opening, name): one unit, the side
      with the newer `settingsAt` wins.
    - badges: union; stats: per-key max.
    - Device-local things (theme, dismissed alerts, reminder, lastAccount) are never synced. */
-const SYNC_LISTS = ["tx", "goals", "bills", "owed"];
+const SYNC_LISTS = ["tx", "goals", "bills", "owed", "templates"];
 const TOMBSTONE_TTL = 90 * 24 * 3600 * 1000;
 
 function mergeStates(local, remote, now = Date.now()) {

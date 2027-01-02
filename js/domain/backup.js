@@ -4,7 +4,7 @@
    deletions win and the restored entries vanished a few seconds later. Now every restored entry counts as
    edited right now, restored ids are un-deleted, and anything that exists now but isn't in the backup is
    deleted explicitly (so a copy sitting in the cloud or on another device can't bring it back). */
-const RESTORE_LISTS = ["tx", "goals", "bills", "owed"];
+const RESTORE_LISTS = ["tx", "goals", "bills", "owed", "templates"];
 function restoreBackup(d, nowIn = Date.now()) {
   /* Strictly later than every edit and deletion already here, even when they happened in the same millisecond. */
   let now = nowIn;

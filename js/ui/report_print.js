@@ -146,17 +146,84 @@ function reportPopHTML(w, r) {
   </section></div>`;
 }
 
-A.printreport = () => {
-  const r = monthReport(ui.month);
-  if (!r.hasData) return toast("Nothing recorded this month");
+/* Year in money: the same Wrapped look as the monthly report. */
+function yearPersona(r) {
+  const top = r.topCats[0];
+  if (r.savingsRate !== null && r.savingsRate >= 30)
+    return ["🐿️", "The Saver", "You kept a big slice of what you earned."];
+  if (r.impulse && r.spent && r.impulse / r.spent >= 0.15)
+    return ["⚡", "The Spontaneous One", "Impulse buys were a real part of your year."];
+  if (top && top[0] === "Food & Dining" && top[1] / r.spent >= 0.35)
+    return ["🍜", "The Foodie", "Food is where your money went, and that's a fair choice."];
+  if (r.noSpendDays >= 40) return ["🥷", "No-Spend Ninja", "Plenty of days where you didn't spend a rupee."];
+  return ["⚖️", "The Balanced One", "Nothing ran away with your budget."];
+}
+function yearBars(r) {
+  const mx = Math.max(1, ...r.months.map(x => x.spent)),
+    W = 620,
+    H = 92,
+    bw = W / 12;
+  const lo = r.best ? r.best.m : "",
+    hi = r.worst ? r.worst.m : "";
+  const bars = r.months
+    .map((x, i) => {
+      const h = x.spent ? Math.max(4, (x.spent / mx) * (H - 6)) : 2;
+      const c = !x.spent ? "rgba(26,11,59,.15)" : x.m === hi ? "#ff5da2" : x.m === lo ? "#3ce0ff" : "#1a0b3b";
+      return `<rect x="${(i * bw + 6).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 12).toFixed(1)}" height="${h.toFixed(1)}" rx="5" fill="${c}"/>`;
+    })
+    .join("");
+  const labels = r.months.map(x => `<span>${shortMonth(x.m).slice(0, 3)}</span>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="92" preserveAspectRatio="none">${bars}</svg><div class="ylab">${labels}</div>`;
+}
+function yearPopHTML(r) {
+  const M = n => fmt(n),
+    [em, pn, pl] = yearPersona(r),
+    kept = r.income ? r.income - r.spent : null,
+    top = r.topCats[0];
+  const pill = (l, v) => `<div class="pl2"><span>${l}</span><b>${v}</b></div>`;
+  const bars = r.topCats
+    .map(
+      ([c, v]) =>
+        `<div class="pb2"><span>${catInfo(c).icon} ${esc(c)}</span><i><u style="width:${Math.max(5, pct(v, r.spent))}%;background:${catInfo(c).color}"></u></i><b>${M(v)}</b><em>${pct(v, r.spent)}%</em></div>`
+    )
+    .join("");
+  const tile = (cls, big, small) => `<div class="pt2 ${cls}"><b>${big}</b><span>${small}</span></div>`;
+  const last = new Date().toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  return `<div class="pop">
+  <section class="pp p1">
+    <i class="sh lime"></i><i class="sh purple"></i><i class="sh cyan"></i><i class="sh ring"></i><i class="sh dot"></i>
+    <div class="starbox"><i class="sq"></i><i class="sq r"></i><div class="stx"><span class="em">${em}</span><small>You were</small><b>${esc(pn)}</b></div></div>
+    <div class="p1c">
+      <div class="brand2">Money<span>Lens</span> <em>year in money</em></div>
+      <div class="mon">${r.year}</div><div class="yr">${state.name ? esc(state.name) + " · " : ""}${r.txCount} entries</div>
+      <div class="lead">You spent</div><div class="amt">${M(r.spent)}</div>
+      ${r.best && r.worst && r.best.m !== r.worst.m ? `<div class="chip">Heaviest month: ${esc(monthLabel(r.worst.m))}</div>` : ""}
+      <div class="pls">${pill("Earned", r.income ? M(r.income) : "n/a")}${pill(kept !== null && kept < 0 ? "Overspent" : "Kept", kept !== null ? M(Math.abs(kept)) : "n/a")}${pill("Invested", M(r.invested))}</div>
+      ${top ? `<div class="tc"><small>Top category</small><b>${catInfo(top[0]).icon} ${esc(top[0])}</b><span>${M(top[1])} · ${pct(top[1], r.spent)}% of spending</span></div>` : ""}
+      <div class="foot1">${r.savingsRate !== null ? `Savings rate ${r.savingsRate}%` : ""}</div>
+    </div>
+  </section>
+  <section class="pp p2">
+    <i class="sh s1"></i><i class="sh s2"></i>
+    <div class="h2"><b>The details</b><span>${r.year}</span></div>
+    <div class="pw2 w-day"><h5>Month by month</h5>${yearBars(r)}<div class="yleg"><i style="background:#ff5da2"></i>heaviest <i style="background:#3ce0ff"></i>lightest</div></div>
+    <div class="pw2 w-cat"><h5>Where the money went</h5>${bars}</div>
+    <div class="pr2">
+      <div class="pw2 w-big"><h5>${r.best && r.worst && r.best.m !== r.worst.m ? "Heaviest month" : "Your month"}</h5><b class="bg1">${r.worst ? esc(monthLabel(r.worst.m)) : "-"}</b><p>${r.worst ? M(r.worst.spent) : ""}</p>${r.best && r.worst && r.best.m !== r.worst.m ? `<h5 style="margin-top:3.5mm">Lightest month</h5><b class="bg1">${esc(monthLabel(r.best.m))}</b><p>${M(r.best.spent)}</p>` : ""}</div>
+      <div class="pw2 w-top"><h5>Standouts</h5>${r.biggest ? `<div class="px"><em>1</em><span>Biggest expense<small>${esc(r.biggest.note || r.biggest.category)} · ${pDay(r.biggest.date)}</small></span><b>${fmtE(r.biggest.amount)}</b></div>` : ""}${r.merchants.map((m, i) => `<div class="px"><em>${i + 2}</em><span>${esc(m.name)}<small>${m.count} times</small></span><b>${M(m.total)}</b></div>`).join("")}</div>
+    </div>
+    <div class="ts2">${tile("a", r.noSpendDays, "no-spend day" + (r.noSpendDays === 1 ? "" : "s"))}${tile("b", r.longestStreak, "day logging streak")}${tile("c", r.busiestDay ? esc(r.busiestDay.slice(0, 3)) : "-", "priciest weekday")}${tile("d", r.impulse ? M(r.impulse) : "₹0", "on impulse buys")}</div>
+    <div class="foot2">${esc(pl)}<br>Generated ${last} by MoneyLens · every number comes only from what you logged</div>
+  </section></div>`;
+}
+function showPrintDoc(html) {
   let host = document.getElementById("printdoc");
   if (!host) {
     host = document.createElement("div");
     host.id = "printdoc";
     document.body.appendChild(host);
   }
-  const w = monthWrapped(ui.month);
-  host.innerHTML = w ? reportPopHTML(w, r) : reportPrintHTML(r);
+  host.innerHTML = html;
   const root = document.documentElement;
   root.classList.add("pr-report");
   const done = () => {
@@ -165,4 +232,15 @@ A.printreport = () => {
   };
   window.addEventListener("afterprint", done);
   setTimeout(() => window.print(), 60);
+}
+A.printreport = () => {
+  const r = monthReport(ui.month);
+  if (!r.hasData) return toast("Nothing recorded this month");
+  const w = monthWrapped(ui.month);
+  showPrintDoc(w ? reportPopHTML(w, r) : reportPrintHTML(r));
+};
+A.printyear = () => {
+  const r = yearReview(ui.year || new Date().getFullYear());
+  if (!r.hasData) return toast("Nothing recorded this year");
+  showPrintDoc(yearPopHTML(r));
 };

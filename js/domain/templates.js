@@ -9,11 +9,15 @@ function addTemplate({ label, amount, category, account, note, type = "expense" 
     account,
     note: (note || "").trim(),
     type,
+    updatedAt: Date.now(),
   };
   state.templates.push(t);
   return t;
 }
-const removeTemplate = id => (state.templates = state.templates.filter(t => t.id !== id));
+const removeTemplate = id => {
+  state.deleted[id] = Date.now();
+  state.templates = state.templates.filter(t => t.id !== id);
+};
 function useTemplate(id, date = today()) {
   const t = state.templates.find(x => x.id === id);
   if (!t) return null;
